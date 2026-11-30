@@ -28,6 +28,7 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 	cmd.AddCommand(newDBDeleteCmd(rt))
 	cmd.AddCommand(newDBInfoCmd(rt))
 	cmd.AddCommand(newDBQueryCmd(rt))
+	cmd.AddCommand(newDBRotatePasswordCmd(rt))
 	cmd.AddCommand(newDBResizeCmd(rt))
 	cmd.AddCommand(newDBSnapshotCmd(rt))
 	return cmd
@@ -253,6 +254,25 @@ func newDBSnapshotRestoreCmd(rt *app.Runtime) *cobra.Command {
 				return config.NewUsageError("%v", err)
 			}
 			return db.RestoreSnapshot(cmd.Context(), rt, args[0], args[1], yes)
+		},
+	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	return cmd
+}
+
+func newDBRotatePasswordCmd(rt *app.Runtime) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   "rotate-password <db>",
+		Short: "Rotate a database password and print the new one",
+		Example: `  rumpty db rotate-password prod-db
+  rumpty db rotate-password prod-db --yes`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return db.RotatePassword(cmd.Context(), rt, args[0], yes)
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")

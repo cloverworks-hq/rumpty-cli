@@ -1560,6 +1560,21 @@ func (mr *MockClientAPIMockRecorder) RollbackDeployment(ctx, workspace, deployme
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RollbackDeployment", reflect.TypeOf((*MockClientAPI)(nil).RollbackDeployment), ctx, workspace, deploymentUID, runUID, idempotency)
 }
 
+// RotateDatabasePassword mocks base method.
+func (m *MockClientAPI) RotateDatabasePassword(ctx context.Context, workspace, dbUID, idempotency string) (api.DatabaseOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RotateDatabasePassword", ctx, workspace, dbUID, idempotency)
+	ret0, _ := ret[0].(api.DatabaseOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RotateDatabasePassword indicates an expected call of RotateDatabasePassword.
+func (mr *MockClientAPIMockRecorder) RotateDatabasePassword(ctx, workspace, dbUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateDatabasePassword", reflect.TypeOf((*MockClientAPI)(nil).RotateDatabasePassword), ctx, workspace, dbUID, idempotency)
+}
+
 // RunDatabaseQuery mocks base method.
 func (m *MockClientAPI) RunDatabaseQuery(ctx context.Context, workspace, dbUID, statement string, redisDB int) (api.DatabaseQueryResult, error) {
 	m.ctrl.T.Helper()

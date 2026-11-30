@@ -98,3 +98,12 @@ func (c *Client) GetDatabaseCredentials(ctx context.Context, workspace, uid stri
 	err := c.getWithOptions(ctx, dbPath(uid)+"/credentials", &data, workspaceRequestOptions(workspace, ""))
 	return data, err
 }
+
+// RotateDatabasePassword queues password rotation. The response carries the
+// queued operation only; the new password is readable through
+// GetDatabaseCredentials once the operation succeeds.
+func (c *Client) RotateDatabasePassword(ctx context.Context, workspace, uid, idempotency string) (DatabaseOperationResult, error) {
+	var data DatabaseOperationResult
+	err := c.post(ctx, dbPath(uid)+"/rotate-password", nil, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
