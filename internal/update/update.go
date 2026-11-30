@@ -72,37 +72,73 @@ func notify(w io.Writer, current, latest string) {
 	if !Newer(latest, current) {
 		return
 	}
-	fmt.Fprintf(w, "\nA new rumpty release is available: %s → %s\nUpdate with: %s\n",
+	fmt.Fprintln(w)
+	writeAvailable(w, current, latest)
+}
+
+// Report checks for the newest release now and writes how current compares to it.
+// A failed check is written to errW rather than returned, so it never fails the
+// command.
+func Report(ctx context.Context, w, errW io.Writer, current, userAgent string) {
+	latest, err := Latest(ctx, userAgent)
+	if err != nil {
+		fmt.Fprintf(errW, "Could not check for a newer release: %v\n", err)
+		return
+	}
+	if _, ok := parse(current); !ok {
+		fmt.Fprintf(w, "The latest release is %s. This %s build can't be compared with it.\n",
+			strings.TrimPrefix(latest, "v"), current)
+		return
+	}
+	if !Newer(latest, current) {
+		fmt.Fprintln(w, "No newer release is available.")
+		return
+	}
+	writeAvailable(w, current, latest)
+}
+
+func writeAvailable(w io.Writer, current, latest string) {
+	fmt.Fprintf(w, "A new rumpty release is available: %s → %s\nUpdate with: %s\n",
 		strings.TrimPrefix(current, "v"), strings.TrimPrefix(latest, "v"), installHint)
 }
 
 func fetchLatest(ctx context.Context, userAgent string) string {
+	latest, err := Latest(ctx, userAgent)
+	if err != nil {
+		return ""
+	}
+	return latest
+}
+
+// Latest returns the tag of the newest release, or an error explaining why it
+// could not be fetched.
+func Latest(ctx context.Context, userAgent string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, LatestReleaseURL, nil)
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("create release request: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := http.DefaultClient.Do(req) //nolint:gosec // fixed GitHub releases URL; only tests override it
 	if err != nil {
-		return ""
+		return "", fmt.Errorf("request latest release: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return ""
+		return "", fmt.Errorf("request latest release: GitHub returned %s", resp.Status)
 	}
 	var release struct {
 		TagName string `json:"tag_name"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&release); err != nil {
-		return ""
+		return "", fmt.Errorf("read latest release: %w", err)
 	}
 	if _, ok := parse(release.TagName); !ok {
-		return ""
+		return "", fmt.Errorf("unexpected release tag %q", release.TagName)
 	}
-	return release.TagName
+	return release.TagName, nil
 }
 
 // Newer reports whether latest is a higher release than current. Both are

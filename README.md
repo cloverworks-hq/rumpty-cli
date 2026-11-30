@@ -34,6 +34,8 @@ rumpty --version
 
 Once a day, `rumpty` checks GitHub for a newer release and prints a one-line notice when it finds one. The notice only appears in a terminal, never in pipes, scripts or CI. Set `RUMPTY_NO_UPDATE_NOTIFIER=1` to turn it off.
 
+To check at any time, run `rumpty version --check`. It prints your version and whether a newer release is available, even when the daily notice is turned off. If the check fails, for example because of a network error, it reports why and still exits with code 0.
+
 ### Verify a release
 
 Releases from v0.0.8 on are signed by this repository's release workflow and come with build provenance and an SBOM for each archive. To check a download by hand, fetch the archive, `rumpty-cli_<version>_checksums.txt` and `rumpty-cli_<version>_checksums.txt.sigstore.json` from the [release page](https://github.com/cloverworks-hq/rumpty-cli/releases), then:
@@ -115,6 +117,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `k8s` | Create and delete clusters, fetch kubeconfigs |
 | `deploy` | List deployments (`ls`) and their runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
 | `completion` | Generate shell autocompletion script |
+| `version` | Show the CLI version; `--check` looks for a newer release |
 
 Use `rumpty [command] --help` for details on any command.
 

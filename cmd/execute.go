@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/spf13/cobra"
 	xterm "golang.org/x/term"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -21,13 +22,21 @@ func Execute() {
 		Config:  &config.Config{},
 		Streams: streams,
 	}
+	root := NewRoot(rt)
 	notify := func() {}
-	if updateCheckWanted(os.Args[1:]) {
+	if updateCheckWanted(os.Args[1:]) && !runsVersionCmd(root, os.Args[1:]) {
 		notify = update.Start(context.Background(), version.Version, streams.ErrOut, api.UserAgent())
 	}
-	err := NewRoot(rt).Execute()
+	err := root.Execute()
 	notify()
 	cmdutil.CheckErr(err)
+}
+
+// runsVersionCmd reports whether args run `rumpty version`, which does its own
+// release check when asked. Find skips over any global flags before the name.
+func runsVersionCmd(root *cobra.Command, args []string) bool {
+	cmd, _, err := root.Find(args)
+	return err == nil && cmd.Name() == "version" && cmd.Parent() == root
 }
 
 func updateCheckWanted(args []string) bool {

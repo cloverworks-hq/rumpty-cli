@@ -102,6 +102,7 @@ func NewRoot(rt *app.Runtime) *cobra.Command {
 		newVolumeCmd(rt),
 		newK8sCmd(rt),
 		newWhoamiCmd(rt),
+		newVersionCmd(rt),
 	)
 
 	defaultHelp := cmd.HelpFunc()

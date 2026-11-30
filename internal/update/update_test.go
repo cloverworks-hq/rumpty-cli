@@ -55,6 +55,62 @@ func fakeGitHub(t *testing.T, tag string, delay time.Duration) *atomic.Int32 {
 	return &hits
 }
 
+func TestLatest_returnsTag(t *testing.T) {
+	hits := fakeGitHub(t, "v0.1.0", 0)
+
+	latest, err := update.Latest(context.Background(), "test")
+
+	require.NoError(t, err)
+	assert.Equal(t, "v0.1.0", latest)
+	assert.Equal(t, int32(1), hits.Load())
+}
+
+func TestLatest_reportsServerError(t *testing.T) {
+	fakeGitHub(t, "", 0)
+
+	latest, err := update.Latest(context.Background(), "test")
+
+	require.ErrorContains(t, err, "503 Service Unavailable")
+	assert.Empty(t, latest)
+}
+
+func TestLatest_reportsNetworkError(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	prev := update.LatestReleaseURL
+	update.LatestReleaseURL = srv.URL
+	t.Cleanup(func() { update.LatestReleaseURL = prev })
+
+	latest, err := update.Latest(context.Background(), "test")
+
+	require.ErrorContains(t, err, "request latest release")
+	assert.Empty(t, latest)
+}
+
+func TestLatest_reportsUnreadableReply(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("not json"))
+	}))
+	t.Cleanup(srv.Close)
+	prev := update.LatestReleaseURL
+	update.LatestReleaseURL = srv.URL
+	t.Cleanup(func() { update.LatestReleaseURL = prev })
+
+	latest, err := update.Latest(context.Background(), "test")
+
+	require.ErrorContains(t, err, "read latest release")
+	assert.Empty(t, latest)
+}
+
+func TestLatest_reportsInvalidTag(t *testing.T) {
+	fakeGitHub(t, "nightly", 0)
+
+	latest, err := update.Latest(context.Background(), "test")
+
+	require.ErrorContains(t, err, `unexpected release tag "nightly"`)
+	assert.Empty(t, latest)
+}
+
 func TestStart_notifiesAndChecksOncePerDay(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
