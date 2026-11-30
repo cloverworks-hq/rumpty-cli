@@ -12,7 +12,7 @@ func newAPIKeyCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "api-key",
 		Short:   "Manage your API keys",
-		Long:    "Create and revoke the personal API keys that authenticate the CLI, the Rumpty MCP and your automation.",
+		Long:    "Create, list and revoke the personal API keys that authenticate the CLI, the Rumpty MCP and your automation.",
 		Example: `  rumpty api-key revoke "CI deploy"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -22,8 +22,33 @@ func newAPIKeyCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newAPIKeyListCmd(rt))
 	cmd.AddCommand(newAPIKeyCreateCmd(rt))
 	cmd.AddCommand(newAPIKeyRevokeCmd(rt))
+	return cmd
+}
+
+func newAPIKeyListCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:     "ls",
+		Aliases: []string{"list"},
+		Short:   "List API keys",
+		Example: `  rumpty api-key ls
+  rumpty api-key ls -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForAuth(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return apikeys.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
