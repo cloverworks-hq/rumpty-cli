@@ -101,6 +101,7 @@ func NewRoot(rt *app.Runtime) *cobra.Command {
 		newFirewallCmd(rt),
 		newVolumeCmd(rt),
 		newK8sCmd(rt),
+		newWhoamiCmd(rt),
 	)
 
 	defaultHelp := cmd.HelpFunc()

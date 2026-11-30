@@ -93,6 +93,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | Command | Description |
 |---------|-------------|
 | `login` / `logout` | Authenticate with Rumpty / remove the local session |
+| `whoami` | Show the logged-in account |
 | `ssh` | Open an SSH session to a workspace VM |
 | `sync` | Sync a local folder to a bucket in object storage |
 | `copy` (alias `cp`) | Copy files between your machine and a VM |
