@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/url"
 )
 
 // Deployment is one RumptyCloud deployment as the API returns it.
@@ -63,6 +64,57 @@ func (c *Client) ListDeployments(ctx context.Context, workspace string) ([]Deplo
 	}
 	if data == nil {
 		return []Deployment{}, nil
+	}
+	return data, nil
+}
+
+// DeploymentRun is one build and deploy of a deployment.
+type DeploymentRun struct {
+	UID           string `json:"uid"`
+	DeploymentUID string `json:"deployment_uid"`
+	Trigger       string `json:"trigger"`
+	Status        string `json:"status"`
+	Branch        string `json:"branch,omitempty"`
+	CommitSHA     string `json:"commit_sha,omitempty"`
+	CommitMessage string `json:"commit_message,omitempty"`
+	CreatedAt     string `json:"created_at"`
+	FinishedAt    string `json:"finished_at,omitempty"`
+	LastFailure   string `json:"last_failure,omitempty"`
+}
+
+// DeploymentLogLine is one line of a run's build and deploy log.
+type DeploymentLogLine struct {
+	UID        string `json:"uid"`
+	RunUID     string `json:"run_uid"`
+	Step       string `json:"step,omitempty"`
+	Stream     string `json:"stream,omitempty"`
+	Instance   string `json:"instance,omitempty"`
+	Message    string `json:"message"`
+	OccurredAt string `json:"occurred_at"`
+}
+
+// ListDeploymentRuns returns a deployment's runs, newest first.
+func (c *Client) ListDeploymentRuns(ctx context.Context, workspace, deploymentUID string) ([]DeploymentRun, error) {
+	var data []DeploymentRun
+	path := "/v1/deployments/" + url.PathEscape(deploymentUID) + "/runs"
+	if err := c.getWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, "")); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return []DeploymentRun{}, nil
+	}
+	return data, nil
+}
+
+// ListDeploymentRunLogs returns a run's log lines, oldest first.
+func (c *Client) ListDeploymentRunLogs(ctx context.Context, workspace, deploymentUID, runUID string) ([]DeploymentLogLine, error) {
+	var data []DeploymentLogLine
+	path := "/v1/deployments/" + url.PathEscape(deploymentUID) + "/runs/" + url.PathEscape(runUID) + "/logs"
+	if err := c.getWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, "")); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return []DeploymentLogLine{}, nil
 	}
 	return data, nil
 }

@@ -86,6 +86,21 @@ func (mr *MockClientAPIMockRecorder) AddSSHKey(ctx, workspace, req any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddSSHKey", reflect.TypeOf((*MockClientAPI)(nil).AddSSHKey), ctx, workspace, req)
 }
 
+// ApplyDeploymentEnv mocks base method.
+func (m *MockClientAPI) ApplyDeploymentEnv(ctx context.Context, workspace, deploymentUID, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApplyDeploymentEnv", ctx, workspace, deploymentUID, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ApplyDeploymentEnv indicates an expected call of ApplyDeploymentEnv.
+func (mr *MockClientAPIMockRecorder) ApplyDeploymentEnv(ctx, workspace, deploymentUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyDeploymentEnv", reflect.TypeOf((*MockClientAPI)(nil).ApplyDeploymentEnv), ctx, workspace, deploymentUID, idempotency)
+}
+
 // AttachFirewallPolicy mocks base method.
 func (m *MockClientAPI) AttachFirewallPolicy(ctx context.Context, workspace, policyUID string, req api.FirewallAttachRequest) (api.FirewallAttachResult, error) {
 	m.ctrl.T.Helper()
@@ -325,6 +340,20 @@ func (mr *MockClientAPIMockRecorder) DeleteDatabase(ctx, workspace, dbUID, idemp
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDatabase", reflect.TypeOf((*MockClientAPI)(nil).DeleteDatabase), ctx, workspace, dbUID, idempotency)
 }
 
+// DeleteDeploymentEnvVar mocks base method.
+func (m *MockClientAPI) DeleteDeploymentEnvVar(ctx context.Context, workspace, deploymentUID, envUID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDeploymentEnvVar", ctx, workspace, deploymentUID, envUID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteDeploymentEnvVar indicates an expected call of DeleteDeploymentEnvVar.
+func (mr *MockClientAPIMockRecorder) DeleteDeploymentEnvVar(ctx, workspace, deploymentUID, envUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDeploymentEnvVar", reflect.TypeOf((*MockClientAPI)(nil).DeleteDeploymentEnvVar), ctx, workspace, deploymentUID, envUID)
+}
+
 // DeleteFirewallPolicy mocks base method.
 func (m *MockClientAPI) DeleteFirewallPolicy(ctx context.Context, workspace, uid string) error {
 	m.ctrl.T.Helper()
@@ -469,6 +498,21 @@ func (m *MockClientAPI) GetCluster(ctx context.Context, workspace, uid string) (
 func (mr *MockClientAPIMockRecorder) GetCluster(ctx, workspace, uid any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCluster", reflect.TypeOf((*MockClientAPI)(nil).GetCluster), ctx, workspace, uid)
+}
+
+// GetDeploymentRun mocks base method.
+func (m *MockClientAPI) GetDeploymentRun(ctx context.Context, workspace, deploymentUID, runUID string) (api.DeploymentRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeploymentRun", ctx, workspace, deploymentUID, runUID)
+	ret0, _ := ret[0].(api.DeploymentRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeploymentRun indicates an expected call of GetDeploymentRun.
+func (mr *MockClientAPIMockRecorder) GetDeploymentRun(ctx, workspace, deploymentUID, runUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeploymentRun", reflect.TypeOf((*MockClientAPI)(nil).GetDeploymentRun), ctx, workspace, deploymentUID, runUID)
 }
 
 // GetFirewallPolicy mocks base method.
@@ -679,6 +723,51 @@ func (m *MockClientAPI) ListDatabases(ctx context.Context, workspace string) ([]
 func (mr *MockClientAPIMockRecorder) ListDatabases(ctx, workspace any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDatabases", reflect.TypeOf((*MockClientAPI)(nil).ListDatabases), ctx, workspace)
+}
+
+// ListDeploymentEnvVars mocks base method.
+func (m *MockClientAPI) ListDeploymentEnvVars(ctx context.Context, workspace, deploymentUID string) ([]api.DeploymentEnvVar, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeploymentEnvVars", ctx, workspace, deploymentUID)
+	ret0, _ := ret[0].([]api.DeploymentEnvVar)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeploymentEnvVars indicates an expected call of ListDeploymentEnvVars.
+func (mr *MockClientAPIMockRecorder) ListDeploymentEnvVars(ctx, workspace, deploymentUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeploymentEnvVars", reflect.TypeOf((*MockClientAPI)(nil).ListDeploymentEnvVars), ctx, workspace, deploymentUID)
+}
+
+// ListDeploymentRunLogs mocks base method.
+func (m *MockClientAPI) ListDeploymentRunLogs(ctx context.Context, workspace, deploymentUID, runUID string) ([]api.DeploymentLogLine, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeploymentRunLogs", ctx, workspace, deploymentUID, runUID)
+	ret0, _ := ret[0].([]api.DeploymentLogLine)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeploymentRunLogs indicates an expected call of ListDeploymentRunLogs.
+func (mr *MockClientAPIMockRecorder) ListDeploymentRunLogs(ctx, workspace, deploymentUID, runUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeploymentRunLogs", reflect.TypeOf((*MockClientAPI)(nil).ListDeploymentRunLogs), ctx, workspace, deploymentUID, runUID)
+}
+
+// ListDeploymentRuns mocks base method.
+func (m *MockClientAPI) ListDeploymentRuns(ctx context.Context, workspace, deploymentUID string) ([]api.DeploymentRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeploymentRuns", ctx, workspace, deploymentUID)
+	ret0, _ := ret[0].([]api.DeploymentRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeploymentRuns indicates an expected call of ListDeploymentRuns.
+func (mr *MockClientAPIMockRecorder) ListDeploymentRuns(ctx, workspace, deploymentUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeploymentRuns", reflect.TypeOf((*MockClientAPI)(nil).ListDeploymentRuns), ctx, workspace, deploymentUID)
 }
 
 // ListDeployments mocks base method.
@@ -964,6 +1053,21 @@ func (mr *MockClientAPIMockRecorder) RebootVM(ctx, workspace, vmUID, idempotency
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RebootVM", reflect.TypeOf((*MockClientAPI)(nil).RebootVM), ctx, workspace, vmUID, idempotency)
 }
 
+// Redeploy mocks base method.
+func (m *MockClientAPI) Redeploy(ctx context.Context, workspace, deploymentUID, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Redeploy", ctx, workspace, deploymentUID, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Redeploy indicates an expected call of Redeploy.
+func (mr *MockClientAPIMockRecorder) Redeploy(ctx, workspace, deploymentUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Redeploy", reflect.TypeOf((*MockClientAPI)(nil).Redeploy), ctx, workspace, deploymentUID, idempotency)
+}
+
 // RemoveLoadBalancerTarget mocks base method.
 func (m *MockClientAPI) RemoveLoadBalancerTarget(ctx context.Context, workspace, uid, vmUID, idempotency string) (api.LoadBalancerOperationResult, error) {
 	m.ctrl.T.Helper()
@@ -992,6 +1096,36 @@ func (m *MockClientAPI) RemoveWorkspaceMember(ctx context.Context, workspaceUID,
 func (mr *MockClientAPIMockRecorder) RemoveWorkspaceMember(ctx, workspaceUID, workspaceSlug, memberUID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveWorkspaceMember", reflect.TypeOf((*MockClientAPI)(nil).RemoveWorkspaceMember), ctx, workspaceUID, workspaceSlug, memberUID)
+}
+
+// RestartDeployment mocks base method.
+func (m *MockClientAPI) RestartDeployment(ctx context.Context, workspace, deploymentUID, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RestartDeployment", ctx, workspace, deploymentUID, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RestartDeployment indicates an expected call of RestartDeployment.
+func (mr *MockClientAPIMockRecorder) RestartDeployment(ctx, workspace, deploymentUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RestartDeployment", reflect.TypeOf((*MockClientAPI)(nil).RestartDeployment), ctx, workspace, deploymentUID, idempotency)
+}
+
+// RevealDeploymentEnvVar mocks base method.
+func (m *MockClientAPI) RevealDeploymentEnvVar(ctx context.Context, workspace, deploymentUID, envUID string) (api.DeploymentEnvVar, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RevealDeploymentEnvVar", ctx, workspace, deploymentUID, envUID)
+	ret0, _ := ret[0].(api.DeploymentEnvVar)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RevealDeploymentEnvVar indicates an expected call of RevealDeploymentEnvVar.
+func (mr *MockClientAPIMockRecorder) RevealDeploymentEnvVar(ctx, workspace, deploymentUID, envUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevealDeploymentEnvVar", reflect.TypeOf((*MockClientAPI)(nil).RevealDeploymentEnvVar), ctx, workspace, deploymentUID, envUID)
 }
 
 // RevokeAPIKey mocks base method.
@@ -1037,6 +1171,36 @@ func (mr *MockClientAPIMockRecorder) RevokeInvitation(ctx, workspaceUID, workspa
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RevokeInvitation", reflect.TypeOf((*MockClientAPI)(nil).RevokeInvitation), ctx, workspaceUID, workspaceSlug, invitationUID)
 }
 
+// RollbackDeployment mocks base method.
+func (m *MockClientAPI) RollbackDeployment(ctx context.Context, workspace, deploymentUID, runUID, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RollbackDeployment", ctx, workspace, deploymentUID, runUID, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RollbackDeployment indicates an expected call of RollbackDeployment.
+func (mr *MockClientAPIMockRecorder) RollbackDeployment(ctx, workspace, deploymentUID, runUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RollbackDeployment", reflect.TypeOf((*MockClientAPI)(nil).RollbackDeployment), ctx, workspace, deploymentUID, runUID, idempotency)
+}
+
+// SetDeploymentEnvVar mocks base method.
+func (m *MockClientAPI) SetDeploymentEnvVar(ctx context.Context, workspace, deploymentUID string, req api.SetDeploymentEnvVarRequest) (api.DeploymentEnvVar, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetDeploymentEnvVar", ctx, workspace, deploymentUID, req)
+	ret0, _ := ret[0].(api.DeploymentEnvVar)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetDeploymentEnvVar indicates an expected call of SetDeploymentEnvVar.
+func (mr *MockClientAPIMockRecorder) SetDeploymentEnvVar(ctx, workspace, deploymentUID, req any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDeploymentEnvVar", reflect.TypeOf((*MockClientAPI)(nil).SetDeploymentEnvVar), ctx, workspace, deploymentUID, req)
+}
+
 // StartDevice mocks base method.
 func (m *MockClientAPI) StartDevice(ctx context.Context) (api.DeviceAuthStartResponse, error) {
 	m.ctrl.T.Helper()
@@ -1080,6 +1244,34 @@ func (m *MockClientAPI) StopVM(ctx context.Context, workspace, vmUID, idempotenc
 func (mr *MockClientAPIMockRecorder) StopVM(ctx, workspace, vmUID, idempotency any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StopVM", reflect.TypeOf((*MockClientAPI)(nil).StopVM), ctx, workspace, vmUID, idempotency)
+}
+
+// StreamDeploymentAppLogs mocks base method.
+func (m *MockClientAPI) StreamDeploymentAppLogs(ctx context.Context, workspace, deploymentUID, sessionID string, onSession func(string), onLine func(api.DeploymentLogLine)) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StreamDeploymentAppLogs", ctx, workspace, deploymentUID, sessionID, onSession, onLine)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// StreamDeploymentAppLogs indicates an expected call of StreamDeploymentAppLogs.
+func (mr *MockClientAPIMockRecorder) StreamDeploymentAppLogs(ctx, workspace, deploymentUID, sessionID, onSession, onLine any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamDeploymentAppLogs", reflect.TypeOf((*MockClientAPI)(nil).StreamDeploymentAppLogs), ctx, workspace, deploymentUID, sessionID, onSession, onLine)
+}
+
+// StreamDeploymentRunLogs mocks base method.
+func (m *MockClientAPI) StreamDeploymentRunLogs(ctx context.Context, workspace, deploymentUID, runUID string, onLine func(api.DeploymentLogLine)) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StreamDeploymentRunLogs", ctx, workspace, deploymentUID, runUID, onLine)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// StreamDeploymentRunLogs indicates an expected call of StreamDeploymentRunLogs.
+func (mr *MockClientAPIMockRecorder) StreamDeploymentRunLogs(ctx, workspace, deploymentUID, runUID, onLine any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StreamDeploymentRunLogs", reflect.TypeOf((*MockClientAPI)(nil).StreamDeploymentRunLogs), ctx, workspace, deploymentUID, runUID, onLine)
 }
 
 // UnexposeVMApp mocks base method.

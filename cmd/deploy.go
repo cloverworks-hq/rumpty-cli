@@ -1,6 +1,15 @@
 package commands
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
 	"github.com/spf13/cobra"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
@@ -15,7 +24,7 @@ func newDeployCmd(rt *app.Runtime) *cobra.Command {
 		Short: "Inspect your deployments",
 		Long:  "List and inspect the deployments running on RumptyCloud.",
 		Example: `  rumpty deploy ls
-  rumpty deploy ls -o json`,
+  rumpty deploy logs my-app`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return config.NewUsageError("unknown command %q for %q", args[0], "rumpty deploy")
@@ -23,7 +32,7 @@ func newDeployCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newDeployLsCmd(rt))
+	cmd.AddCommand(newDeployLsCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt))
 	return cmd
 }
 
@@ -46,6 +55,264 @@ func newDeployLsCmd(rt *app.Runtime) *cobra.Command {
 			return deploy.Ls(cmd.Context(), rt, format)
 		},
 	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployLogsCmd(rt *app.Runtime) *cobra.Command {
+	var output, run string
+	var follow, appOutput bool
+	cmd := &cobra.Command{
+		Use:   "logs <deployment>",
+		Short: "Show a deployment's build and deploy log, or its app's output",
+		Long: `Show the build and deploy log of a deployment's latest run, or of an earlier run with --run.
+--follow keeps printing new lines until the run finishes, and exits 1 if it failed or was canceled. With -o json it prints one JSON object per line.
+--app shows what the running app writes to stdout and stderr (the last 100 lines, then new ones) until Ctrl-C.
+The deployment can be given by name, slug or uid.`,
+		Example: `  rumpty deploy logs my-app
+  rumpty deploy logs my-app --follow
+  rumpty deploy logs my-app --app
+  rumpty deploy logs my-app --run 01a1edf7-2a97
+  rumpty deploy logs my-app -o json`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if appOutput && run != "" {
+				return config.NewUsageError("--app shows the running app's output; it can't be combined with --run")
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			if !appOutput && !follow {
+				return deploy.Logs(cmd.Context(), rt, args[0], run, format)
+			}
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			if appOutput {
+				err = deploy.FollowApp(ctx, rt, args[0], format)
+			} else {
+				err = deploy.FollowRun(ctx, rt, args[0], run, format)
+			}
+			if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+				return nil
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringVar(&run, "run", "", "Run id from `rumpty deploy runs`, or its first 8+ characters (default: the latest run)")
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Keep printing new lines until the run finishes")
+	cmd.Flags().BoolVar(&appOutput, "app", false, "Show the running app's output instead of the build log (until Ctrl-C)")
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployRunsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "runs <deployment>",
+		Short: "List a deployment's builds and deploys, newest first",
+		Example: `  rumpty deploy runs my-app
+  rumpty deploy runs my-app -o json`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.Runs(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployEnvCmd(rt *app.Runtime) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "env",
+		Short: "List, set and remove a deployment's environment variables",
+		Example: `  rumpty deploy env ls my-app
+  rumpty deploy env set my-app LOG_LEVEL=debug
+  rumpty deploy env set my-app --from-stdin < .env
+  rumpty deploy env unset my-app LOG_LEVEL`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return config.NewUsageError("unknown command %q for %q", args[0], "rumpty deploy env")
+			}
+			return cmd.Help()
+		},
+	}
+	cmd.AddCommand(newDeployEnvLsCmd(rt), newDeployEnvSetCmd(rt), newDeployEnvUnsetCmd(rt))
+	return cmd
+}
+
+func newDeployEnvLsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	var reveal bool
+	cmd := &cobra.Command{
+		Use:   "ls <deployment>",
+		Short: "List a deployment's environment variables",
+		Example: `  rumpty deploy env ls my-app
+  rumpty deploy env ls my-app --reveal -o json`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.EnvLs(cmd.Context(), rt, args[0], reveal, format)
+		},
+	}
+	cmd.Flags().BoolVar(&reveal, "reveal", false, "Show the values instead of hiding them")
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployEnvSetCmd(rt *app.Runtime) *cobra.Command {
+	var fromStdin, noApply, plain bool
+	cmd := &cobra.Command{
+		Use:   "set <deployment> [KEY=VALUE...]",
+		Short: "Set environment variables and apply them",
+		Long: `Set one or more environment variables, then apply them: an app built from a repository is rebuilt, a prebuilt image is restarted.
+--from-stdin reads KEY=VALUE lines (a .env file works), so secrets stay out of your shell history.
+--no-apply saves the variables without applying them; use it when setting variables in several steps, then run redeploy once.
+New variables are secret (hidden in the console) unless --plain is given; existing ones keep their setting.`,
+		Example: `  rumpty deploy env set my-app LOG_LEVEL=debug FEATURE_X=on
+  printf 'DATABASE_URL=%s\n' "$DATABASE_URL" | rumpty deploy env set my-app --from-stdin
+  rumpty deploy env set my-app --from-stdin --no-apply < .env`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			var in io.Reader
+			if fromStdin {
+				in = rt.Streams.In
+				if in == nil {
+					in = os.Stdin
+				}
+			}
+			pairs, skipped, err := deploy.ParseEnvPairs(args[1:], in)
+			if len(skipped) > 0 {
+				fmt.Fprintln(rt.Streams.ErrOut, "Skipped empty values: "+strings.Join(skipped, ", ")) //nolint:gosec // G705: the user's own key names, printed to their terminal
+			}
+			if err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.EnvSet(cmd.Context(), rt, args[0], pairs, plain, !noApply)
+		},
+	}
+	cmd.Flags().BoolVar(&fromStdin, "from-stdin", false, "Read KEY=VALUE lines from stdin")
+	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Save without rebuilding or restarting")
+	cmd.Flags().BoolVar(&plain, "plain", false, "Store the values as not secret, so the console shows them")
+	return cmd
+}
+
+func newDeployEnvUnsetCmd(rt *app.Runtime) *cobra.Command {
+	var noApply bool
+	cmd := &cobra.Command{
+		Use:     "unset <deployment> KEY...",
+		Short:   "Remove environment variables and apply the change",
+		Example: `  rumpty deploy env unset my-app LOG_LEVEL FEATURE_X`,
+		Args:    cobra.MinimumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.EnvUnset(cmd.Context(), rt, args[0], args[1:], !noApply)
+		},
+	}
+	cmd.Flags().BoolVar(&noApply, "no-apply", false, "Remove without rebuilding or restarting")
+	return cmd
+}
+
+func newDeployRedeployCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	var follow bool
+	cmd := &cobra.Command{
+		Use:   "redeploy <deployment>",
+		Short: "Rebuild and deploy a deployment's branch",
+		Long:  "Rebuild and deploy a deployment's branch, picking up any saved environment changes. --follow streams the build and exits 1 if it fails.",
+		Example: `  rumpty deploy redeploy my-app
+  rumpty deploy redeploy my-app --follow`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			err = deploy.Redeploy(ctx, rt, args[0], follow, format)
+			if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+				return nil
+			}
+			return err
+		},
+	}
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream the build until it finishes")
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployRestartCmd(rt *app.Runtime) *cobra.Command {
+	return &cobra.Command{
+		Use:     "restart <deployment>",
+		Short:   "Restart a deployment without rebuilding it",
+		Example: `  rumpty deploy restart my-app`,
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.Restart(cmd.Context(), rt, args[0])
+		},
+	}
+}
+
+func newDeployRollbackCmd(rt *app.Runtime) *cobra.Command {
+	var output, run string
+	var yes, follow bool
+	cmd := &cobra.Command{
+		Use:   "rollback <deployment> --run <id>",
+		Short: "Deploy an earlier run again, without rebuilding",
+		Long: `Deploy the image an earlier run built, without rebuilding, to go back to a version that worked.
+Find the run with rumpty deploy runs. It asks for confirmation; --yes skips it, and without a terminal --yes is required.
+Runs whose image has been cleaned up can't be rolled back to.`,
+		Example: `  rumpty deploy runs my-app
+  rumpty deploy rollback my-app --run 01a22b8f-39b5
+  rumpty deploy rollback my-app --run 01a22b8f-39b5 --yes --follow`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if strings.TrimSpace(run) == "" {
+				return config.NewUsageError("--run is required; see `rumpty deploy runs %s`", args[0])
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			// Ctrl-C at the prompt exits as usual; Rollback catches it only
+			// while following the deploy.
+			return deploy.Rollback(cmd.Context(), rt, args[0], run, yes, follow, format)
+		},
+	}
+	cmd.Flags().StringVar(&run, "run", "", "Run to go back to, from `rumpty deploy runs` (its id or first 8+ characters)")
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream the deploy until it finishes")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
