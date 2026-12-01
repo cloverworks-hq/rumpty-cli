@@ -34,7 +34,7 @@ rumpty --version
 
 Once a day, `rumpty` checks GitHub for a newer release and prints a one-line notice when it finds one. The notice only appears in a terminal, never in pipes, scripts or CI. Set `RUMPTY_NO_UPDATE_NOTIFIER=1` to turn it off.
 
-To check at any time, run `rumpty version --check`. It prints your version and whether a newer release is available, even when the daily notice is turned off. If the check fails, for example because of a network error, it reports why and still exits with code 0. For scripts, `rumpty version -o json` prints the version and commit, and `rumpty version --check -o json` adds `latest` and `update_available`, or an `error` field when the check fails.
+To check at any time, run `rumpty version --check`. It prints your version and whether a newer release is available, even when the daily notice is turned off. If the check fails, for example because of a network error, it reports why and still exits with code 0. For scripts, `rumpty version -o json` prints the version and commit, and `rumpty version --check -o json` adds `latest` and `update_available` (left out for a development build, which can't be compared with a release), or an `error` field when the check fails.
 
 ### Verify a release
 

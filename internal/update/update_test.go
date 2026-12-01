@@ -170,3 +170,11 @@ func TestStart_slowGitHubIsBoundedAndRecorded(t *testing.T) {
 	update.Start(context.Background(), "0.0.12", &out, "test")()
 	assert.Equal(t, int32(1), hits.Load())
 }
+
+func TestComparable(t *testing.T) {
+	for version, want := range map[string]bool{
+		"0.4.0": true, "v0.4.0": true, "dev": false, "": false, "v0.1.0-rc.1": false,
+	} {
+		assert.Equal(t, want, update.Comparable(version), version)
+	}
+}

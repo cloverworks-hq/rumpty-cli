@@ -135,7 +135,7 @@ func TestVersionCheckJSON_reportsLatestRelease(t *testing.T) {
 	}{
 		{"newer release", "0.1.0", "v0.2.0", `{"version": "0.1.0", "commit": "none", "latest": "0.2.0", "update_available": true}`},
 		{"up to date", "0.2.0", "v0.2.0", `{"version": "0.2.0", "commit": "none", "latest": "0.2.0", "update_available": false}`},
-		{"dev build", "dev", "v0.2.0", `{"version": "dev", "commit": "none", "latest": "0.2.0", "update_available": false}`},
+		{"dev build", "dev", "v0.2.0", `{"version": "dev", "commit": "none", "latest": "0.2.0"}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

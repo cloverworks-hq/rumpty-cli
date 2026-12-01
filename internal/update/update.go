@@ -141,6 +141,13 @@ func Latest(ctx context.Context, userAgent string) (string, error) {
 	return release.TagName, nil
 }
 
+// Comparable reports whether version is a MAJOR.MINOR.PATCH release (with an
+// optional leading "v") that Newer can compare; a dev build is not.
+func Comparable(version string) bool {
+	_, ok := parse(version)
+	return ok
+}
+
 // Newer reports whether latest is a higher release than current. Both are
 // MAJOR.MINOR.PATCH with an optional leading "v"; anything else is never newer.
 func Newer(latest, current string) bool {
