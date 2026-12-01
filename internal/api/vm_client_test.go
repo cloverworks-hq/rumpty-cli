@@ -115,6 +115,30 @@ func TestClient_ListVMSnapshots_nullDataIsEmpty(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func TestClient_DeleteVMSnapshot(t *testing.T) {
+	t.Parallel()
+
+	var workspace, idempotency string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/vms/vm-uid-7/snapshots/snap-1", r.URL.Path)
+		assert.Equal(t, http.MethodDelete, r.Method)
+		workspace = r.Header.Get("X-Workspace-Slug")
+		idempotency = r.Header.Get("X-Idempotency")
+		writeJSON(t, w, http.StatusAccepted, apiEnvelope(true, "vm snapshot deletion request queued", "", map[string]any{
+			"operation_id": "op-9", "vm_uid": "vm-uid-7", "name": "web-1", "action": "vm_snapshot.delete",
+			"status": "queued", "events_url": "/v1/operations/op-9/events", "is_replay": false, "is_completed": false,
+		}))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").DeleteVMSnapshot(context.Background(), "production-team", "vm-uid-7", "snap-1", "key-1")
+	require.NoError(t, err)
+	assert.Equal(t, "production-team", workspace)
+	assert.Equal(t, "key-1", idempotency)
+	assert.Equal(t, "op-9", got.OperationID)
+	assert.Equal(t, "vm_snapshot.delete", got.Action)
+	assert.False(t, got.IsCompleted)
+}
+
 func TestClient_StopVM(t *testing.T) {
 	t.Parallel()
 

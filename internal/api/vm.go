@@ -62,6 +62,15 @@ func (c *Client) ListVMSnapshots(ctx context.Context, workspace, vmUID string) (
 	return data, nil
 }
 
+// DeleteVMSnapshot queues deletion of one of a VM's snapshots. It is
+// asynchronous: poll the returned operation until it finishes.
+func (c *Client) DeleteVMSnapshot(ctx context.Context, workspace, vmUID, snapshotUID, idempotency string) (VMOperationResult, error) {
+	var data VMOperationResult
+	path := vmPath(vmUID, "snapshots") + "/" + url.PathEscape(snapshotUID)
+	err := c.deleteWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
+
 func (c *Client) CreateVM(ctx context.Context, workspace string, req *CreateVMRequest, idempotency string) (VMOperationResult, error) {
 	var data VMOperationResult
 	err := c.post(ctx, "/v1/vms", req, &data, workspaceRequestOptions(workspace, idempotency))

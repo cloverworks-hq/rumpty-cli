@@ -426,6 +426,21 @@ func (mr *MockClientAPIMockRecorder) DeleteVM(ctx, workspace, vmUID, idempotency
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteVM", reflect.TypeOf((*MockClientAPI)(nil).DeleteVM), ctx, workspace, vmUID, idempotency)
 }
 
+// DeleteVMSnapshot mocks base method.
+func (m *MockClientAPI) DeleteVMSnapshot(ctx context.Context, workspace, vmUID, snapshotUID, idempotency string) (api.VMOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteVMSnapshot", ctx, workspace, vmUID, snapshotUID, idempotency)
+	ret0, _ := ret[0].(api.VMOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteVMSnapshot indicates an expected call of DeleteVMSnapshot.
+func (mr *MockClientAPIMockRecorder) DeleteVMSnapshot(ctx, workspace, vmUID, snapshotUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteVMSnapshot", reflect.TypeOf((*MockClientAPI)(nil).DeleteVMSnapshot), ctx, workspace, vmUID, snapshotUID, idempotency)
+}
+
 // DeleteVolume mocks base method.
 func (m *MockClientAPI) DeleteVolume(ctx context.Context, workspace, uid string) (api.VolumeOperationResult, error) {
 	m.ctrl.T.Helper()

@@ -99,7 +99,30 @@ func newVMSnapshotCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newVMSnapshotListCmd(rt))
+	cmd.AddCommand(newVMSnapshotListCmd(rt), newVMSnapshotDeleteCmd(rt))
+	return cmd
+}
+
+func newVMSnapshotDeleteCmd(rt *app.Runtime) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   "rm <vm> <snapshot>",
+		Short: "Delete a VM snapshot (asks for confirmation first)",
+		Long: `Delete one of a VM's snapshots, given by its name, slug or uid.
+
+It asks for confirmation; --yes skips it, and without a terminal --yes is required.`,
+		Example: `  rumpty vm snapshot rm test-vm8 before-upgrade --ws production-team-019e2b95
+  rumpty vm snapshot rm test-vm8 before-upgrade --yes`,
+		Args:              cobra.ExactArgs(2),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.DeleteSnapshot(cmd.Context(), rt, args[0], args[1], yes)
+		},
+	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
 	return cmd
 }
 

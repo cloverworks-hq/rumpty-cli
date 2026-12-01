@@ -99,3 +99,78 @@ func TestListSnapshots_apiError(t *testing.T) {
 	assert.Contains(t, err.Error(), "list snapshots for test-vm8")
 	assert.Contains(t, err.Error(), "forbidden")
 }
+
+func snapshotDeleteRuntime(t *testing.T, snapshots []api.VMSnapshot) (*app.Runtime, *mocks.MockClientAPI, *bytes.Buffer) {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	mock := mocks.NewMockClientAPI(ctrl)
+	target := api.VM{UID: "vm-uid-7", Slug: "test-vm8", Name: "test-vm8"}
+	mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{target}, nil)
+	mock.EXPECT().ListVMSnapshots(gomock.Any(), "acme", "vm-uid-7").Return(snapshots, nil)
+	// Progress and the result go to stderr, as for vm delete.
+	errOut := &bytes.Buffer{}
+	return &app.Runtime{
+		Config:    &config.Config{Token: "tok", Workspace: "acme"},
+		Streams:   term.Streams{In: &bytes.Buffer{}, Out: io.Discard, ErrOut: errOut},
+		APIClient: mock,
+	}, mock, errOut
+}
+
+func TestDeleteSnapshot_withYesDeletesAndWaits(t *testing.T) {
+	for _, ref := range []string{"before-upgrade", "snap-1"} {
+		t.Run(ref, func(t *testing.T) {
+			rt, mock, out := snapshotDeleteRuntime(t, testSnapshots)
+			gomock.InOrder(
+				mock.EXPECT().DeleteVMSnapshot(gomock.Any(), "acme", "vm-uid-7", "snap-1", gomock.Any()).
+					Return(api.VMOperationResult{OperationID: "op-9", Status: "queued"}, nil),
+				mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-9").Return(api.Operation{Status: "succeeded"}, nil),
+			)
+
+			require.NoError(t, vm.DeleteSnapshot(context.Background(), rt, "test-vm8", ref, true))
+			assert.Contains(t, out.String(), "Deleted snapshot before-upgrade of test-vm8")
+		})
+	}
+}
+
+func TestDeleteSnapshot_refusesWithoutATerminalOrYes(t *testing.T) {
+	rt, _, _ := snapshotDeleteRuntime(t, testSnapshots)
+
+	err := vm.DeleteSnapshot(context.Background(), rt, "test-vm8", "before-upgrade", false)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "refusing to delete snapshot before-upgrade of test-vm8")
+	assert.Contains(t, err.Error(), "--yes")
+}
+
+func TestDeleteSnapshot_unknownSnapshot(t *testing.T) {
+	rt, _, _ := snapshotDeleteRuntime(t, testSnapshots)
+
+	err := vm.DeleteSnapshot(context.Background(), rt, "test-vm8", "nope", true)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `no snapshot "nope" on test-vm8`)
+	assert.Contains(t, err.Error(), "rumpty vm snapshot ls test-vm8")
+}
+
+func TestDeleteSnapshot_sharedNameAsksForTheUID(t *testing.T) {
+	twins := []api.VMSnapshot{
+		{UID: "snap-a", Name: "nightly", Slug: "nightly", Status: "available"},
+		{UID: "snap-b", Name: "nightly", Slug: "nightly-2", Status: "available"},
+	}
+	rt, _, _ := snapshotDeleteRuntime(t, twins)
+
+	err := vm.DeleteSnapshot(context.Background(), rt, "test-vm8", "nightly", true)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "give the uid instead: snap-a, snap-b")
+}
+
+func TestDeleteSnapshot_failedOperation(t *testing.T) {
+	rt, mock, _ := snapshotDeleteRuntime(t, testSnapshots)
+	gomock.InOrder(
+		mock.EXPECT().DeleteVMSnapshot(gomock.Any(), "acme", "vm-uid-7", "snap-1", gomock.Any()).
+			Return(api.VMOperationResult{OperationID: "op-9", Status: "queued"}, nil),
+		mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-9").Return(api.Operation{Status: "failed"}, nil),
+	)
+
+	err := vm.DeleteSnapshot(context.Background(), rt, "test-vm8", "before-upgrade", true)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to delete snapshot before-upgrade of test-vm8")
+}
