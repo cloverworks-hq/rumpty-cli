@@ -163,3 +163,22 @@ func (c *Client) GetVM(ctx context.Context, workspace, vmUID string) (VMDetail, 
 	err := c.getWithOptions(ctx, vmPath(vmUID, ""), &data, workspaceRequestOptions(workspace, ""))
 	return data, err
 }
+
+type VMCurrentMetrics struct {
+	VMUID             string   `json:"vm_uid"`
+	Available         bool     `json:"available"`
+	Stale             bool     `json:"stale"`
+	CPUPercent        *float64 `json:"cpu_percent,omitempty"`
+	MemoryPercent     *float64 `json:"memory_percent,omitempty"`
+	DiskPercent       *float64 `json:"disk_percent,omitempty"`
+	NetworkRXBytes    *int64   `json:"network_rx_bytes,omitempty"`
+	NetworkTXBytes    *int64   `json:"network_tx_bytes,omitempty"`
+	SampledAt         string   `json:"sampled_at"`
+	UnavailableReason string   `json:"unavailable_reason,omitempty"`
+}
+
+func (c *Client) GetVMCurrentMetrics(ctx context.Context, workspace, vmUID string) (VMCurrentMetrics, error) {
+	var data VMCurrentMetrics
+	err := c.getWithOptions(ctx, vmPath(vmUID, "metrics/current"), &data, workspaceRequestOptions(workspace, ""))
+	return data, err
+}

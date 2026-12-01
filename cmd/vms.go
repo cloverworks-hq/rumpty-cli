@@ -36,6 +36,7 @@ func newVMsCmd(rt *app.Runtime) *cobra.Command {
 	cmd.AddCommand(
 		newVMListCmd(rt),
 		newVMGetCmd(rt),
+		newVMMetricsCmd(rt),
 		newVMCreateCmd(rt),
 		newVMLifecycleCmd(rt, "start", "Start a stopped VM", vm.Start),
 		newVMLifecycleCmd(rt, "stop", "Stop a running VM", vm.Stop),
@@ -196,6 +197,29 @@ func newVMGetCmd(rt *app.Runtime) *cobra.Command {
 				return config.NewUsageError("%v", err)
 			}
 			return vm.Get(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newVMMetricsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:               "metrics <vm>",
+		Short:             "Show a VM's latest CPU, memory, disk and network usage",
+		Example:           "  rumpty vm metrics web-1 --ws acme -o json",
+		Args:              exactArgs(1, "missing VM name"),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.Metrics(cmd.Context(), rt, args[0], format)
 		},
 	}
 	addOutputFlag(cmd, &output)
