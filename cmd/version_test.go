@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -115,6 +116,61 @@ func TestVersionCheck_networkErrorIsNotFatal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "rumpty 0.1.0\n", out)
 	assert.Contains(t, errOut, "Could not check for a newer release")
+}
+
+func TestVersionJSON_printsVersionAndCommitWithoutContactingGitHub(t *testing.T) {
+	_, hits := fakeReleases(t, http.StatusOK, "v0.2.0")
+
+	out, errOut, err := runVersion(t, "0.1.0", "-o", "json")
+
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"version": "0.1.0", "commit": "none"}`, out)
+	assert.Empty(t, errOut)
+	assert.Equal(t, int32(0), hits.Load())
+}
+
+func TestVersionCheckJSON_reportsLatestRelease(t *testing.T) {
+	tests := []struct {
+		name, current, latest, want string
+	}{
+		{"newer release", "0.1.0", "v0.2.0", `{"version": "0.1.0", "commit": "none", "latest": "0.2.0", "update_available": true}`},
+		{"up to date", "0.2.0", "v0.2.0", `{"version": "0.2.0", "commit": "none", "latest": "0.2.0", "update_available": false}`},
+		{"dev build", "dev", "v0.2.0", `{"version": "dev", "commit": "none", "latest": "0.2.0", "update_available": false}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, hits := fakeReleases(t, http.StatusOK, tt.latest)
+
+			out, errOut, err := runVersion(t, tt.current, "--check", "--output", "json")
+
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want, out)
+			assert.Empty(t, errOut)
+			assert.Equal(t, int32(1), hits.Load())
+		})
+	}
+}
+
+func TestVersionCheckJSON_failedCheckIsAnErrorFieldNotAnExitCode(t *testing.T) {
+	fakeReleases(t, http.StatusServiceUnavailable, "")
+
+	out, errOut, err := runVersion(t, "0.1.0", "--check", "-o", "json")
+
+	require.NoError(t, err)
+	assert.Empty(t, errOut, "the failure is in the JSON, not on stderr")
+	var info map[string]any
+	require.NoError(t, json.Unmarshal([]byte(out), &info))
+	assert.Equal(t, "0.1.0", info["version"])
+	assert.Contains(t, info["error"], "could not check for a newer release")
+	assert.Contains(t, info["error"], "503 Service Unavailable")
+	assert.NotContains(t, info, "latest")
+	assert.NotContains(t, info, "update_available")
+}
+
+func TestVersion_rejectsUnknownOutputFormat(t *testing.T) {
+	_, _, err := runVersion(t, "0.1.0", "-o", "yaml")
+
+	require.Error(t, err)
 }
 
 func TestVersion_rejectsArguments(t *testing.T) {
