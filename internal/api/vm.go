@@ -50,6 +50,18 @@ func (c *Client) ListVMApps(ctx context.Context, workspace, vmUID string) ([]VMA
 	return data, nil
 }
 
+// ListVMSnapshots returns a VM's snapshots, newest first.
+func (c *Client) ListVMSnapshots(ctx context.Context, workspace, vmUID string) ([]VMSnapshot, error) {
+	var data []VMSnapshot
+	if err := c.getWithOptions(ctx, vmPath(vmUID, "snapshots"), &data, workspaceRequestOptions(workspace, "")); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return []VMSnapshot{}, nil
+	}
+	return data, nil
+}
+
 func (c *Client) CreateVM(ctx context.Context, workspace string, req *CreateVMRequest, idempotency string) (VMOperationResult, error) {
 	var data VMOperationResult
 	err := c.post(ctx, "/v1/vms", req, &data, workspaceRequestOptions(workspace, idempotency))

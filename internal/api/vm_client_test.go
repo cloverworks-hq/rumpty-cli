@@ -76,6 +76,45 @@ func TestClient_ListVMApps(t *testing.T) {
 	assert.Equal(t, 18790, got[0].Port)
 }
 
+func TestClient_ListVMSnapshots(t *testing.T) {
+	t.Parallel()
+
+	var workspace string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/vms/vm-uid-7/snapshots", r.URL.Path)
+		assert.Equal(t, http.MethodGet, r.Method)
+		workspace = r.Header.Get("X-Workspace-Slug")
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", []map[string]any{{
+			"uid": "snap-1", "vm_uid": "vm-uid-7", "source_vm_name": "web-1", "detached": false,
+			"name": "before-upgrade", "slug": "before-upgrade", "status": "available",
+			"consumed_bytes": 1073741824, "created_at": "2026-11-18T12:00:00Z", "updated_at": "2026-11-18T12:01:42Z",
+		}}))
+	}))
+
+	client := api.NewClient(srv.URL, "tok")
+	got, err := client.ListVMSnapshots(context.Background(), "production-team", "vm-uid-7")
+	require.NoError(t, err)
+	assert.Equal(t, "production-team", workspace)
+	require.Len(t, got, 1)
+	assert.Equal(t, "before-upgrade", got[0].Name)
+	assert.Equal(t, "available", got[0].Status)
+	assert.Equal(t, uint64(1073741824), got[0].ConsumedBytes)
+	assert.Equal(t, "web-1", got[0].SourceVMName)
+}
+
+func TestClient_ListVMSnapshots_nullDataIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", nil))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").ListVMSnapshots(context.Background(), "production-team", "vm-uid-7")
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
+}
+
 func TestClient_StopVM(t *testing.T) {
 	t.Parallel()
 

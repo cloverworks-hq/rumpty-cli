@@ -101,7 +101,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `copy` (alias `cp`) | Copy files between your machine and a VM |
 | `exec` | Run a non-interactive command on a VM |
 | `expose` / `unexpose` | Add or remove a public URL for a VM service |
-| `vm` | Manage workspace VMs: `ls`, `get`, `create`, `start`, `stop`, `reboot`, `delete` (asks you to type the VM name; `--yes` skips) |
+| `vm` | Manage workspace VMs: `ls`, `get`, `create`, `start`, `stop`, `reboot`, `delete` (asks you to type the VM name; `--yes` skips), `snapshot ls` |
 | `plans` / `images` / `zones` | List the plans, OS images and zones to use with `vm create` |
 | `load-balancer` (alias `lb`) | Put several VMs behind one HTTPS address: `ls`, `get`, `create`, `update`, `delete`, `add-target`, `remove-target` |
 | `workspaces` | List workspaces you can access |

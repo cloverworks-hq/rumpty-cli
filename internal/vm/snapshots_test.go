@@ -1,0 +1,101 @@
+package vm_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
+
+	"github.com/cloverworks-hq/rumpty-cli/internal/api"
+	"github.com/cloverworks-hq/rumpty-cli/internal/api/mocks"
+	"github.com/cloverworks-hq/rumpty-cli/internal/app"
+	"github.com/cloverworks-hq/rumpty-cli/internal/config"
+	"github.com/cloverworks-hq/rumpty-cli/internal/term"
+	"github.com/cloverworks-hq/rumpty-cli/internal/vm"
+)
+
+func snapshotRuntime(t *testing.T, snapshots []api.VMSnapshot, listErr error) (*app.Runtime, *bytes.Buffer) {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	mock := mocks.NewMockClientAPI(ctrl)
+	target := api.VM{UID: "vm-uid-7", Slug: "test-vm8", Name: "test-vm8"}
+	gomock.InOrder(
+		mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{target}, nil),
+		mock.EXPECT().ListVMSnapshots(gomock.Any(), "acme", "vm-uid-7").Return(snapshots, listErr),
+	)
+	out := &bytes.Buffer{}
+	return &app.Runtime{
+		Config:    &config.Config{Token: "tok", Workspace: "acme"},
+		Streams:   term.Streams{Out: out, ErrOut: io.Discard},
+		APIClient: mock,
+	}, out
+}
+
+var testSnapshots = []api.VMSnapshot{
+	{
+		UID: "snap-2", VMUID: "vm-uid-7", Name: "nightly", Slug: "nightly", Status: "creating",
+		CreatedAt: "2026-11-19T02:00:00Z",
+	},
+	{
+		UID: "snap-1", VMUID: "vm-uid-7", Name: "before-upgrade", Slug: "before-upgrade", Status: "available",
+		ConsumedBytes: 3 << 29, CreatedAt: "2026-11-18T12:00:00Z",
+	},
+}
+
+func TestListSnapshots_printsTable(t *testing.T) {
+	rt, out := snapshotRuntime(t, testSnapshots, nil)
+
+	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable))
+	text := out.String()
+	for _, want := range []string{"NAME", "STATUS", "SIZE", "CREATED", "UID", "before-upgrade", "available", "1.5GiB", "snap-1", "nightly", "creating"} {
+		assert.Contains(t, text, want)
+	}
+	assert.Less(t, bytes.Index(out.Bytes(), []byte("nightly")), bytes.Index(out.Bytes(), []byte("before-upgrade")),
+		"the API order (newest first) is kept")
+}
+
+func TestListSnapshots_sizeIsADashUntilReady(t *testing.T) {
+	rt, out := snapshotRuntime(t, testSnapshots[:1], nil)
+
+	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable))
+	assert.Contains(t, out.String(), "—")
+	assert.NotContains(t, out.String(), "0MiB")
+}
+
+func TestListSnapshots_json(t *testing.T) {
+	rt, out := snapshotRuntime(t, testSnapshots, nil)
+
+	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputJSON))
+	var got []api.VMSnapshot
+	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+	assert.Equal(t, testSnapshots, got)
+}
+
+func TestListSnapshots_jsonEmptyIsAnArray(t *testing.T) {
+	rt, out := snapshotRuntime(t, []api.VMSnapshot{}, nil)
+
+	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputJSON))
+	assert.JSONEq(t, `[]`, out.String())
+}
+
+func TestListSnapshots_empty(t *testing.T) {
+	rt, out := snapshotRuntime(t, []api.VMSnapshot{}, nil)
+
+	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable))
+	assert.Contains(t, out.String(), "No snapshots for test-vm8.")
+}
+
+func TestListSnapshots_apiError(t *testing.T) {
+	rt, _ := snapshotRuntime(t, nil, errors.New("forbidden"))
+
+	err := vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "list snapshots for test-vm8")
+	assert.Contains(t, err.Error(), "forbidden")
+}

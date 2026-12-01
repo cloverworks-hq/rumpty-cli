@@ -82,6 +82,21 @@ type ExposeVMAppRequest struct {
 	Protocol string `json:"protocol,omitempty"` // "http" (default) or "grpc"
 }
 
+// VMSnapshot is one snapshot of a VM. Only an "available" snapshot can be
+// restored or used to create a VM; ConsumedBytes is 0 until it is ready.
+type VMSnapshot struct {
+	UID           string `json:"uid"`
+	VMUID         string `json:"vm_uid"`
+	SourceVMName  string `json:"source_vm_name"`
+	Detached      bool   `json:"detached"`
+	Name          string `json:"name"`
+	Slug          string `json:"slug"`
+	Status        string `json:"status"`
+	ConsumedBytes uint64 `json:"consumed_bytes"`
+	CreatedAt     string `json:"created_at"`
+	UpdatedAt     string `json:"updated_at"`
+}
+
 type VMApp struct {
 	UID         string `json:"uid"`
 	Name        string `json:"name"`
