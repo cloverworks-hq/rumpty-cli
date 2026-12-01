@@ -32,10 +32,34 @@ func newWorkspacesCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 	addOutputFlag(cmd, &output)
+	cmd.AddCommand(newWSMembersCmd(rt))
 	cmd.AddCommand(newWSInvitationsCmd(rt))
 	cmd.AddCommand(newWSInviteCmd(rt))
 	cmd.AddCommand(newWSRemoveCmd(rt))
 	cmd.AddCommand(newWSRoleCmd(rt))
+	return cmd
+}
+
+func newWSMembersCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "members <workspace>",
+		Short: "List a workspace's members",
+		Example: `  rumpty ws members prod-team
+  rumpty ws members prod-team -o json`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForAuth(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return workspace.ListMembers(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 

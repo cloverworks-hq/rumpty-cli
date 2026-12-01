@@ -10,6 +10,37 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
+// ListMembers prints a workspace's members and their roles.
+func ListMembers(ctx context.Context, rt *app.Runtime, wsRef string, format term.OutputFormat) error {
+	ws, err := Find(ctx, rt, wsRef)
+	if err != nil {
+		return err
+	}
+
+	spin := term.StartLoading(rt.Streams.ErrOut, "Loading members")
+	members, err := rt.API().ListWorkspaceMembers(ctx, ws.UID, ws.Slug)
+	spin.Stop()
+	if err != nil {
+		return err
+	}
+
+	w := rt.Streams.Out
+	if format == term.OutputJSON {
+		return term.WriteJSON(w, members)
+	}
+	if len(members) == 0 {
+		fmt.Fprintln(w, "No members.")
+		return nil
+	}
+
+	table := term.NewTable(w, "USERNAME", "EMAIL", "ROLE", "STATUS")
+	for i := range members {
+		m := &members[i]
+		table.Row(m.Username, m.Email, m.Role, m.Status)
+	}
+	return table.Render()
+}
+
 // RmMember removes a member matched by username, email or membership uid.
 func RmMember(ctx context.Context, rt *app.Runtime, wsRef, ref string, yes bool) error {
 	w := errOut(rt)
