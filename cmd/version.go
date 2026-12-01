@@ -14,7 +14,8 @@ import (
 )
 
 // versionInfo is what `rumpty version -o json` prints. The check fields are set
-// only with --check: latest and update_available when it succeeds, error when it
+// only with --check: latest and update_available when it succeeds (no
+// update_available for a dev build, which can't be compared), error when it
 // fails, so a script can tell "no newer release" from "could not check".
 type versionInfo struct {
 	Version         string `json:"version"`
@@ -69,7 +70,11 @@ func checkLatest(cmd *cobra.Command, info *versionInfo) {
 		info.Error = fmt.Sprintf("could not check for a newer release: %v", err)
 		return
 	}
-	available := update.Newer(latest, info.Version)
 	info.Latest = strings.TrimPrefix(latest, "v")
-	info.UpdateAvailable = &available
+	// A dev build can't be compared with a release, as the text output says,
+	// so it has no update_available rather than a misleading false.
+	if update.Comparable(info.Version) {
+		available := update.Newer(latest, info.Version)
+		info.UpdateAvailable = &available
+	}
 }
