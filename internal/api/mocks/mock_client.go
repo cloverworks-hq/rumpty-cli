@@ -905,6 +905,21 @@ func (mr *MockClientAPIMockRecorder) ListVMApps(ctx, workspace, vmUID any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListVMApps", reflect.TypeOf((*MockClientAPI)(nil).ListVMApps), ctx, workspace, vmUID)
 }
 
+// ListVMSnapshots mocks base method.
+func (m *MockClientAPI) ListVMSnapshots(ctx context.Context, workspace, vmUID string) ([]api.VMSnapshot, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListVMSnapshots", ctx, workspace, vmUID)
+	ret0, _ := ret[0].([]api.VMSnapshot)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListVMSnapshots indicates an expected call of ListVMSnapshots.
+func (mr *MockClientAPIMockRecorder) ListVMSnapshots(ctx, workspace, vmUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListVMSnapshots", reflect.TypeOf((*MockClientAPI)(nil).ListVMSnapshots), ctx, workspace, vmUID)
+}
+
 // ListVMs mocks base method.
 func (m *MockClientAPI) ListVMs(ctx context.Context, workspace string) ([]api.VM, error) {
 	m.ctrl.T.Helper()

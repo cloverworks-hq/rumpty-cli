@@ -10,6 +10,7 @@ type ClientAPI interface {
 	ListWorkspaces(ctx context.Context) ([]Workspace, error)
 	ListVMs(ctx context.Context, workspace string) ([]VM, error)
 	GetVM(ctx context.Context, workspace, vmUID string) (VMDetail, error)
+	ListVMSnapshots(ctx context.Context, workspace, vmUID string) ([]VMSnapshot, error)
 	ListPlans(ctx context.Context) ([]Plan, error)
 	ListImages(ctx context.Context) ([]Image, error)
 	ListZones(ctx context.Context) ([]Zone, error)
