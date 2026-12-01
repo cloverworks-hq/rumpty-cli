@@ -26,6 +26,54 @@ func newK8sCmd(rt *app.Runtime) *cobra.Command {
 	cmd.AddCommand(newK8sCreateCmd(rt))
 	cmd.AddCommand(newK8sRmCmd(rt))
 	cmd.AddCommand(newK8sKubeconfigCmd(rt))
+	cmd.AddCommand(newK8sLsCmd(rt))
+	cmd.AddCommand(newK8sGetCmd(rt))
+	return cmd
+}
+
+func newK8sLsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "ls",
+		Short: "List the workspace's Kubernetes clusters",
+		Example: `  rumpty k8s ls --ws prod-team
+  rumpty k8s ls --ws prod-team -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return kubernetes.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newK8sGetCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "get <name|uid>",
+		Short: "Show one Kubernetes cluster's details",
+		Example: `  rumpty k8s get staging --ws prod-team
+  rumpty k8s get staging --ws prod-team -o json`,
+		Args: exactArgs(1, "missing cluster name"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return kubernetes.Get(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
