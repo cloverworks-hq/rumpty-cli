@@ -54,6 +54,21 @@ func Elapsed(d time.Duration) string {
 	return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
 }
 
+// Bytes returns n as a size such as "512 B" or "1.5 MiB", using binary units
+// from KiB up to EiB and one decimal place.
+func Bytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
 // Summary prints a faint footer line such as "7 VMs · 6 running" on terminals.
 // Piped output gets no footer so it stays easy to parse.
 func Summary(w io.Writer, parts ...string) {

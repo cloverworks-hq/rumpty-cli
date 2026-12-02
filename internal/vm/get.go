@@ -3,6 +3,7 @@ package vm
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -59,7 +60,7 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 		field("App URL", term.Link(w, s))
 	}
 	if detail.Usage != nil && detail.Usage.TotalBytes > 0 {
-		use := fmt.Sprintf("%.0f%% of %s", detail.Usage.UsedPercent, formatBytes(detail.Usage.TotalBytes))
+		use := fmt.Sprintf("%.0f%% of %s", detail.Usage.UsedPercent, term.Bytes(byteCount(detail.Usage.TotalBytes)))
 		if detail.Usage.Stale {
 			use += " (last reported " + orDash(detail.Usage.SampledAt) + ")"
 		}
@@ -130,12 +131,13 @@ func openPorts(v *api.VM, apps []api.VMApp) string {
 	return strings.Join(ports, ", ")
 }
 
-func formatBytes(b uint64) string {
-	const gib = 1 << 30
-	if b >= gib {
-		return fmt.Sprintf("%.1fGiB", float64(b)/gib)
+// byteCount converts a size reported by the API as unsigned to the int64 that
+// term.Bytes takes, capping it at the largest value an int64 holds.
+func byteCount(b uint64) int64 {
+	if b > math.MaxInt64 {
+		return math.MaxInt64
 	}
-	return fmt.Sprintf("%dMiB", b>>20)
+	return int64(b)
 }
 
 func orDash(s string) string {

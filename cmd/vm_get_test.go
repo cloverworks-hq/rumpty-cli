@@ -57,7 +57,7 @@ func TestVMGet_details(t *testing.T) {
 		require.NoError(t, err, ref)
 		for _, want := range []string{
 			"web-1", "vm-1", "running", "micro · 1 vCPU · 1GiB · 20GiB disk", "Ubuntu 26.04 LTS",
-			"LOS1 (Lagos)", "10.0.0.7", "user rumpty", "22, 8080, 3000", "12% of 20.0GiB", "laptop",
+			"LOS1 (Lagos)", "10.0.0.7", "user rumpty", "22, 8080, 3000", "12% of 20.0 GiB", "laptop",
 			"web", "https://web.rumptycloud.app", "Private IP: 10.0.0.7", "App URL:    https://web-1.rumptycloud.app",
 		} {
 			assert.Contains(t, out, want, ref)

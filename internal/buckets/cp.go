@@ -53,7 +53,7 @@ func Cp(ctx context.Context, rt *app.Runtime, source, localPath string) error {
 		return err
 	}
 
-	line := fmt.Sprintf("Downloaded %s (%s) to %s", target.Key, humanBytes(n), localPath)
+	line := fmt.Sprintf("Downloaded %s (%s) to %s", target.Key, term.Bytes(n), localPath)
 	if urlResult.IsSigned && urlResult.ExpiresAt != "" {
 		line += fmt.Sprintf("; the link stays valid until %s", urlResult.ExpiresAt)
 	}

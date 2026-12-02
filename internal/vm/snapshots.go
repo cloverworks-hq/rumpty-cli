@@ -66,7 +66,7 @@ func snapshotSize(s *api.VMSnapshot) string {
 	if s.ConsumedBytes == 0 {
 		return "—"
 	}
-	return formatBytes(s.ConsumedBytes)
+	return term.Bytes(byteCount(s.ConsumedBytes))
 }
 
 func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) error {

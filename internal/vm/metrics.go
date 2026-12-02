@@ -61,12 +61,5 @@ func metricBytes(value *int64) string {
 	if value == nil {
 		return "—"
 	}
-	bytes := *value
-	if bytes >= 1<<20 {
-		return formatBytes(uint64(bytes))
-	}
-	if bytes >= 1<<10 {
-		return fmt.Sprintf("%.1fKiB", float64(bytes)/(1<<10))
-	}
-	return fmt.Sprintf("%d B", bytes)
+	return term.Bytes(*value)
 }

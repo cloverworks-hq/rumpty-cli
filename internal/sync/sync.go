@@ -136,7 +136,7 @@ func (s *session) syncOnce(ctx context.Context, quiet bool) error {
 
 	if s.opts.DryRun {
 		for _, action := range plan.Actions {
-			fmt.Fprintf(s.rt.Streams.Out, "would %s %s (%s)\n", action.Kind, action.Key, humanBytes(action.Size))
+			fmt.Fprintf(s.rt.Streams.Out, "would %s %s (%s)\n", action.Kind, action.Key, term.Bytes(action.Size))
 		}
 		fmt.Fprintf(s.rt.Streams.Out, "Dry run: %s.\n", summarize(plan, transferStats{}, s.target, s.opts.Restore, true))
 		return nil
@@ -256,7 +256,7 @@ func summarize(plan Plan, stats transferStats, target string, restore, dry bool)
 		verb = "Restored"
 		direction = "from"
 	}
-	s := fmt.Sprintf("%s %d files (%s) %s %s", verb, transfers, humanBytes(bytes), direction, target)
+	s := fmt.Sprintf("%s %d files (%s) %s %s", verb, transfers, term.Bytes(bytes), direction, target)
 	if deletes > 0 {
 		s += fmt.Sprintf(", %d remote files deleted", deletes)
 	}

@@ -53,7 +53,7 @@ func TestListSnapshots_printsTable(t *testing.T) {
 
 	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable))
 	text := out.String()
-	for _, want := range []string{"NAME", "STATUS", "SIZE", "CREATED", "UID", "before-upgrade", "available", "1.5GiB", "snap-1", "nightly", "creating"} {
+	for _, want := range []string{"NAME", "STATUS", "SIZE", "CREATED", "UID", "before-upgrade", "available", "1.5 GiB", "snap-1", "nightly", "creating"} {
 		assert.Contains(t, text, want)
 	}
 	assert.Less(t, bytes.Index(out.Bytes(), []byte("nightly")), bytes.Index(out.Bytes(), []byte("before-upgrade")),
@@ -65,7 +65,7 @@ func TestListSnapshots_sizeIsADashUntilReady(t *testing.T) {
 
 	require.NoError(t, vm.ListSnapshots(context.Background(), rt, "test-vm8", term.OutputTable))
 	assert.Contains(t, out.String(), "—")
-	assert.NotContains(t, out.String(), "0MiB")
+	assert.NotContains(t, out.String(), "0 B")
 }
 
 func TestListSnapshots_json(t *testing.T) {

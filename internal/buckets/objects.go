@@ -73,7 +73,7 @@ func Objects(ctx context.Context, rt *app.Runtime, bucketRef, prefix string, for
 	table := term.NewTable(w, "KEY", "SIZE", "STATUS", "CREATED")
 	for i := range relative {
 		o := &relative[i]
-		table.Row(o.Key, humanBytes(o.SizeBytes), o.Status, o.CreatedAt)
+		table.Row(o.Key, term.Bytes(o.SizeBytes), o.Status, o.CreatedAt)
 	}
 	if err := table.Render(); err != nil {
 		return err
@@ -192,17 +192,4 @@ func splitObjectRef(ref string) (string, string, error) {
 		return "", "", fmt.Errorf("object reference must look like <bucket>/<key>, got %q", ref)
 	}
 	return bucket, key, nil
-}
-
-func humanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }

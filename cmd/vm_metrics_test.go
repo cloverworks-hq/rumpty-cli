@@ -32,10 +32,10 @@ func TestVMMetrics_http(t *testing.T) {
 	}{
 		{
 			name: "fresh", payload: available,
-			want: []string{"web-1", "CPU", "0.0%", "Memory", "41.2%", "Root disk", "20.1%", "Network received", "8388608.0GiB", "Network sent", "0 B", "2026-12-01T10:00:00Z"},
+			want: []string{"web-1", "CPU", "0.0%", "Memory", "41.2%", "Root disk", "20.1%", "Network received", "8.0 PiB", "Network sent", "0 B", "2026-12-01T10:00:00Z"},
 			omit: []string{"stale"},
 		},
-		{name: "network units", payload: network, want: []string{"176MiB", "1.5KiB"}},
+		{name: "network units", payload: network, want: []string{"176.0 MiB", "1.5 KiB"}},
 		{name: "small network counter", payload: smallNetwork, want: []string{"500 B"}},
 		{name: "stale and partial", payload: stale, want: []string{"stale", "2026-12-01T10:00:00Z", "0.0%", "—"}, omit: []string{"0 B"}},
 		{name: "unavailable", payload: unavailable, want: []string{"Metrics unavailable for web-1", "no metrics received yet"}, omit: []string{"Sampled at", "CPU"}},

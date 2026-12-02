@@ -88,24 +88,11 @@ func contentTypeFor(key string) string {
 func actionLine(action Action) string {
 	switch action.Kind {
 	case ActionUpload:
-		return fmt.Sprintf("↑ %s (%s)", action.Key, humanBytes(action.Size))
+		return fmt.Sprintf("↑ %s (%s)", action.Key, term.Bytes(action.Size))
 	case ActionDownload:
-		return fmt.Sprintf("↓ %s (%s)", action.Key, humanBytes(action.Size))
+		return fmt.Sprintf("↓ %s (%s)", action.Key, term.Bytes(action.Size))
 	case ActionDeleteRemote:
 		return fmt.Sprintf("− %s (deleted)", action.Key)
 	}
 	return action.Key
-}
-
-func humanBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }

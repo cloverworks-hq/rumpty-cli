@@ -96,7 +96,7 @@ func Upload(ctx context.Context, rt *app.Runtime, localPath, dest string) error 
 	}
 
 	out := rt.Streams.Out
-	fmt.Fprintln(out, term.Success(out, fmt.Sprintf("Uploaded %s (%s) to %s", localPath, humanBytes(object.SizeBytes), relativeKeys([]api.AssetObject{object}, bucket.KeyPrefix)[0].Key)))
+	fmt.Fprintln(out, term.Success(out, fmt.Sprintf("Uploaded %s (%s) to %s", localPath, term.Bytes(object.SizeBytes), relativeKeys([]api.AssetObject{object}, bucket.KeyPrefix)[0].Key)))
 	return nil
 }
 
