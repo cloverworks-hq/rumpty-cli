@@ -6,16 +6,19 @@ import (
 )
 
 type AssetBucket struct {
-	UID              string `json:"uid"`
-	Name             string `json:"name"`
-	Slug             string `json:"slug"`
-	Status           string `json:"status"`
-	Visibility       string `json:"visibility"`
-	S3BucketName     string `json:"s3_bucket_name"`
-	StorageUsedBytes int64  `json:"storage_used_bytes,omitempty"`
-	CreatedAt        string `json:"created_at"`
-	LastFailure      string `json:"last_failure,omitempty"`
-	KeyPrefix        string `json:"key_prefix,omitempty"`
+	UID              string   `json:"uid"`
+	Name             string   `json:"name"`
+	Slug             string   `json:"slug"`
+	Status           string   `json:"status"`
+	Visibility       string   `json:"visibility"`
+	S3BucketName     string   `json:"s3_bucket_name"`
+	PublicBaseURL    string   `json:"public_base_url"`
+	StorageUsedBytes int64    `json:"storage_used_bytes,omitempty"`
+	FreeStorageBytes int64    `json:"free_storage_bytes,omitempty"`
+	CreatedAt        string   `json:"created_at"`
+	LastFailure      string   `json:"last_failure,omitempty"`
+	KeyPrefix        string   `json:"key_prefix,omitempty"`
+	CORSOrigins      []string `json:"cors_origins"`
 }
 
 type AssetBucketOperationResult struct {

@@ -14,9 +14,9 @@ import (
 func newBucketCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "bucket",
-		Short: "Manage objects in a bucket",
-		Long:  "Download, list and delete the objects stored in a Rumpty bucket.",
-		Example: `  rumpty bucket objects assets
+		Short: "Manage buckets, objects and access keys",
+		Long:  "List buckets, upload, download, list and delete objects, and manage bucket access keys.",
+		Example: `  rumpty bucket ls
   rumpty bucket objects assets reports/
   rumpty bucket rm-object assets/reports/2026/report.pdf`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -27,10 +27,35 @@ func newBucketCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newBucketListCmd(rt))
 	cmd.AddCommand(newBucketObjectsCmd(rt))
 	cmd.AddCommand(newBucketCpCmd(rt))
 	cmd.AddCommand(newBucketKeysCmd(rt))
 	cmd.AddCommand(newBucketRmObjectCmd(rt))
+	return cmd
+}
+
+func newBucketListCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:     "ls",
+		Aliases: []string{"list"},
+		Short:   "List buckets",
+		Example: `  rumpty bucket ls --ws production-team
+  rumpty bucket ls -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return buckets.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
