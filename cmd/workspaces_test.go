@@ -103,8 +103,8 @@ func TestWSMembers_usageErrorsDoNotCallTheAPI(t *testing.T) {
 		args        []string
 		wantErr     string
 	}{
-		{"no workspace", "tok", []string{"members"}, "accepts 1 arg(s), received 0"},
-		{"too many arguments", "tok", []string{"members", "prod-team", "extra"}, "accepts 1 arg(s), received 2"},
+		{"no workspace", "tok", []string{"members"}, "missing workspace name"},
+		{"too many arguments", "tok", []string{"members", "prod-team", "extra"}, `unexpected argument "extra"`},
 		{"bad output format", "tok", []string{"members", "prod-team", "-o", "yaml"}, "yaml"},
 		{"not logged in", "", []string{"members", "prod-team"}, "login"},
 	}
