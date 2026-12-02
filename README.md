@@ -113,7 +113,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `ssh-key` | List, add or remove SSH public keys. Use `ssh-key ls` to find key UIDs for `vm create`. |
 | `api-key` | Create, list and revoke API keys |
 | `bucket objects` | List, download or delete objects in a bucket |
-| `firewall` | Manage firewall policies, their rules and attachments |
+| `firewall` | List (`ls`) policies and view (`get`) one with its rules and attachments; both support `-o json`. Also create and delete policies, and manage their rules and attachments |
 | `volume` | Create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
 | `deploy` | List deployments (`ls`) and their runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |

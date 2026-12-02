@@ -12,8 +12,10 @@ func newFirewallCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "firewall",
 		Short: "Manage firewall policies",
-		Long:  "Create and delete firewall policies. Rules and attachments are managed with `rumpty firewall rule` and `rumpty firewall attach`.",
-		Example: `  rumpty firewall create web
+		Long:  "List, show, create and delete firewall policies. Rules and attachments are managed with `rumpty firewall rule` and `rumpty firewall attach`.",
+		Example: `  rumpty firewall ls
+  rumpty firewall get web
+  rumpty firewall create web
   rumpty firewall rm web`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -23,11 +25,59 @@ func newFirewallCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newFirewallLsCmd(rt))
+	cmd.AddCommand(newFirewallGetCmd(rt))
 	cmd.AddCommand(newFirewallCreateCmd(rt))
 	cmd.AddCommand(newFirewallRuleCmd(rt))
 	cmd.AddCommand(newFirewallAttachCmd(rt))
 	cmd.AddCommand(newFirewallDetachCmd(rt))
 	cmd.AddCommand(newFirewallRmCmd(rt))
+	return cmd
+}
+
+func newFirewallLsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "ls",
+		Short: "List the workspace's firewall policies",
+		Example: `  rumpty firewall ls
+  rumpty firewall ls -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return firewall.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newFirewallGetCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "get <name|uid>",
+		Short: "Show a firewall policy with its rules and attachments",
+		Example: `  rumpty firewall get web
+  rumpty firewall get web -o json`,
+		Args: exactArgs(1, "missing policy name"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return firewall.Get(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
