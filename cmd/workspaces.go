@@ -47,7 +47,7 @@ func newWSMembersCmd(rt *app.Runtime) *cobra.Command {
 		Short: "List a workspace's members",
 		Example: `  rumpty ws members prod-team
   rumpty ws members prod-team -o json`,
-		Args: cobra.ExactArgs(1),
+		Args: exactArgs(1, "missing workspace name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(output)
 			if err != nil {
