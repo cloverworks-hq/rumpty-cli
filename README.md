@@ -112,7 +112,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `db rm` | Delete a managed database (asks for confirmation) |
 | `ssh-key` | List, add or remove SSH public keys. Use `ssh-key ls` to find key UIDs for `vm create`. |
 | `api-key` | Create, list and revoke API keys |
-| `bucket objects` | List, download or delete objects in a bucket |
+| `bucket` | Manage buckets, objects and access keys: `ls`, `objects`, `cp`, `rm-object`, `keys` |
 | `firewall` | Manage firewall policies, their rules and attachments |
 | `volume` | Create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
