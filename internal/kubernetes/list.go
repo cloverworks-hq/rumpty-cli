@@ -7,6 +7,7 @@ import (
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
+	"github.com/cloverworks-hq/rumpty-cli/internal/vm"
 )
 
 // List prints the workspace's clusters.
@@ -41,7 +42,7 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 		if status == "" {
 			status = c.Status
 		}
-		table.Row(c.Name, c.Slug, term.StatusBadge(w, status), c.Version, c.ZoneSlug)
+		table.Row(c.Name, c.Slug, term.StatusBadge(w, status), c.Version, vm.ZoneLabel(c.ZoneSlug))
 	}
 	if err := table.Render(); err != nil {
 		return err

@@ -49,7 +49,7 @@ func TestList_printsTableWithoutKubeconfig(t *testing.T) {
 
 	assert.Equal(t, [][]string{
 		{"NAME", "SLUG", "STATUS", "VERSION", "ZONE"},
-		{"staging", "staging", "running", "1.34.2", "olas-closet"},
+		{"staging", "staging", "running", "1.34.2", "LOS1", "(Lagos)"},
 		{"prod", "prod-1", "degraded", "1.35.0", "zone-b"},
 	}, tableRows(out.String()))
 	assert.NotContains(t, out.String(), fakeSecret)
@@ -119,7 +119,7 @@ func TestGet_findsClusterAndPrintsDetailsWithoutKubeconfig(t *testing.T) {
 				{"UID:", "k8s-1"},
 				{"Status:", "running"},
 				{"Version:", "1.34.2"},
-				{"Zone:", "olas-closet"},
+				{"Zone:", "LOS1", "(Lagos)"},
 				{"Endpoint:", "https://k8s.example.com:6443"},
 			}, tableRows(out.String()))
 			assert.NotContains(t, out.String(), fakeSecret)

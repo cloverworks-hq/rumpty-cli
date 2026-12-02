@@ -7,6 +7,7 @@ import (
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
+	"github.com/cloverworks-hq/rumpty-cli/internal/vm"
 )
 
 // Get prints one cluster's details.
@@ -56,7 +57,7 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 	field("UID", cluster.UID)
 	field("Status", status)
 	field("Version", cluster.Version)
-	field("Zone", cluster.ZoneSlug)
+	field("Zone", vm.ZoneLabel(cluster.ZoneSlug))
 	field("Endpoint", cluster.Endpoint)
 
 	return nil

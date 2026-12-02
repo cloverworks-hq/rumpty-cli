@@ -51,7 +51,7 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 	field("UID", v.UID)
 	field("Status", term.StatusBadge(w, displayStatus(v)))
 	field("Spec", orDash(detailSpec(v)))
-	field("Zone", orDash(zoneLabel(v.ZoneSlug)))
+	field("Zone", orDash(ZoneLabel(v.ZoneSlug)))
 	field("Private IP", orDash(detail.PrivateIP))
 	field("SSH", fmt.Sprintf("rumpty ssh %s --ws %s (user %s)", v.Slug, workspace, orDefault(detail.GuestUsername, "root")))
 	field("Ports", openPorts(v, apps))

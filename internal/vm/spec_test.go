@@ -34,6 +34,20 @@ func TestFormatSpec_withPlan_imageSlugFallback(t *testing.T) {
 	assert.Equal(t, "micro · 1 vCPU · 1GiB · 10GiB disk · ubuntu-24-04", got)
 }
 
+func TestZoneLabel(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ slug, want string }{
+		{"olas-closet", "LOS1 (Lagos)"},
+		{"olascloset", "LOS1 (Lagos)"},
+		{"Olas-Closet", "LOS1 (Lagos)"},
+		{"zone-b", "zone-b"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, ZoneLabel(tt.slug), "slug %q", tt.slug)
+	}
+}
+
 func TestFormatSpec_fallback(t *testing.T) {
 	t.Parallel()
 	v := api.VM{
