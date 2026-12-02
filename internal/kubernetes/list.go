@@ -41,7 +41,15 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 		if status == "" {
 			status = c.Status
 		}
-		table.Row(c.Name, c.Slug, status, c.Version, c.ZoneSlug)
+		table.Row(c.Name, c.Slug, term.StatusBadge(w, status), c.Version, c.ZoneSlug)
 	}
-	return table.Render()
+	if err := table.Render(); err != nil {
+		return err
+	}
+	if len(clusters) == 1 {
+		term.Summary(w, "1 cluster")
+	} else {
+		term.Summary(w, fmt.Sprintf("%d clusters", len(clusters)))
+	}
+	return nil
 }

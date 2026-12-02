@@ -115,7 +115,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `bucket objects` | List, download or delete objects in a bucket |
 | `firewall` | Manage firewall policies, their rules and attachments |
 | `volume` | Create, delete, attach and detach volumes |
-| `k8s` | List (`ls`) and view (`get`) clusters, with `-o json` for JSON; create and delete clusters, fetch kubeconfigs |
+| `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
 | `deploy` | List deployments (`ls`) and their runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
 | `completion` | Generate shell autocompletion script |
 | `version` | Show the CLI version; `--check` looks for a newer release; `-o json` for scripts |
