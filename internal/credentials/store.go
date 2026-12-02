@@ -43,20 +43,26 @@ func Dir() (string, error) {
 }
 
 // APIKeyAccount is the keychain account holding this config directory's login.
-// The default directory (~/.config/rumpty) keeps the original "api-key" name so
-// existing logins keep working; any other directory gets its own account, so
-// logging in or out there leaves the main login alone.
 func APIKeyAccount() string {
+	return ScopedAccount(apiKeyAccount)
+}
+
+// ScopedAccount returns the keychain account for a secret that belongs to the
+// current config directory. The default directory (~/.config/rumpty) keeps the
+// original name so existing items keep working; any other directory gets its
+// own account, so changing or deleting a secret there leaves the main
+// directory's alone.
+func ScopedAccount(account string) string {
 	dir, err := Dir()
 	if err != nil {
-		return apiKeyAccount
+		return account
 	}
 	dir = resolvePath(dir)
 	if home, err := os.UserHomeDir(); err == nil && dir == resolvePath(filepath.Join(home, ".config", "rumpty")) {
-		return apiKeyAccount
+		return account
 	}
 	sum := sha256.Sum256([]byte(dir))
-	return apiKeyAccount + "-" + hex.EncodeToString(sum[:8])
+	return account + "-" + hex.EncodeToString(sum[:8])
 }
 
 // resolvePath makes path absolute and resolves symlinks in the part of it that

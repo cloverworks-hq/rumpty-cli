@@ -55,13 +55,24 @@ func certCacheKey(apiURL, workspace, vmSlug, guestUser string) string {
 	return apiURL + "\x00" + workspace + "\x00" + vmSlug + "\x00" + guestUser
 }
 
-func certKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
+// legacyCertKeyAccount is the account every config directory used before
+// keys were kept per directory.
+func legacyCertKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
 	sum := sha256.Sum256([]byte(certCacheKey(apiURL, workspace, vmSlug, guestUser)))
 	return "ssh-key:" + hex.EncodeToString(sum[:12])
 }
 
+// certKeyAccount is the keychain account for this config directory's key.
+func certKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
+	return credentials.ScopedAccount(legacyCertKeyAccount(apiURL, workspace, vmSlug, guestUser))
+}
+
 func (e *certStoreEntry) account() string {
 	return certKeyAccount(e.APIURL, e.Workspace, e.VMSlug, e.GuestUser)
+}
+
+func (e *certStoreEntry) legacyAccount() string {
+	return legacyCertKeyAccount(e.APIURL, e.Workspace, e.VMSlug, e.GuestUser)
 }
 
 func (e *certStoreEntry) forgetKey() {
@@ -179,12 +190,23 @@ func loadCertStoreEntry(apiURL, workspace, vmSlug, guestUser string) (cachedSess
 	}
 
 	privateB64 := match.PrivateKeyB64
+	fromLegacy := false
 	if match.KeyInKeychain {
 		privateB64, _ = credentials.LoadSecret(match.account())
+		if privateB64 == "" && match.legacyAccount() != match.account() {
+			// Saved by a version that kept every directory's key under one
+			// account. The key is only used if it matches this entry's
+			// certificate, so another directory's key is never picked up.
+			privateB64, _ = credentials.LoadSecret(match.legacyAccount())
+			fromLegacy = true
+		}
 	}
 	key, err := decodeStoredKeyPair(privateB64, match.PublicKeyB64)
 	if err != nil {
 		return cachedSession{}, false, nil
+	}
+	if fromLegacy {
+		credentials.StoreSecret(match.account(), privateB64)
 	}
 
 	expiresAt, _ := time.Parse(time.RFC3339, match.ExpiresAt)
