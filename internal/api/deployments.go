@@ -49,6 +49,43 @@ type Deployment struct {
 	LastFailure            string `json:"last_failure,omitempty"`
 	EnvChangesPending      bool   `json:"env_changes_pending,omitempty"`
 	EnvChangesRequireBuild bool   `json:"env_changes_require_build,omitempty"`
+
+	// The fields below come back from a single-deployment request.
+	VCPU                   int                  `json:"vcpu,omitempty"`
+	HourlyPriceCents       int64                `json:"hourly_price_cents,omitempty"`
+	HourlyPriceMicros      int64                `json:"hourly_price_micros,omitempty"`
+	FreeAllowanceCount     int                  `json:"free_allowance_count,omitempty"`
+	GitRepoID              string               `json:"git_repo_id,omitempty"`
+	ScaleToZeroIdleMinutes int                  `json:"scale_to_zero_idle_minutes,omitempty"`
+	TargetRequestRate      int                  `json:"target_request_rate,omitempty"`
+	Previews               []DeploymentPreview  `json:"previews,omitempty"`
+	Crashloop              *DeploymentCrashloop `json:"crashloop,omitempty"`
+}
+
+// DeploymentPreview is a pull request preview of a deployment.
+type DeploymentPreview struct {
+	UID       string `json:"uid"`
+	PRNumber  int    `json:"pr_number"`
+	Branch    string `json:"branch"`
+	Status    string `json:"status"`
+	CommitSHA string `json:"commit_sha,omitempty"`
+	PublicURL string `json:"public_url,omitempty"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+}
+
+// DeploymentCrashloop is set while the platform holds a crashing app down.
+type DeploymentCrashloop struct {
+	State       string `json:"state"`
+	Since       string `json:"since,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	NextRetryAt string `json:"next_retry_at,omitempty"`
+}
+
+// GetDeployment returns one deployment, including its previews.
+func (c *Client) GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error) {
+	var data Deployment
+	err := c.getWithOptions(ctx, "/v1/deployments/"+url.PathEscape(uid), &data, workspaceRequestOptions(workspace, ""))
+	return data, err
 }
 
 // ListDeployments returns the workspace's deployments, newest first.

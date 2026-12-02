@@ -530,6 +530,21 @@ func (mr *MockClientAPIMockRecorder) GetCluster(ctx, workspace, uid any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCluster", reflect.TypeOf((*MockClientAPI)(nil).GetCluster), ctx, workspace, uid)
 }
 
+// GetDeployment mocks base method.
+func (m *MockClientAPI) GetDeployment(ctx context.Context, workspace, uid string) (api.Deployment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeployment", ctx, workspace, uid)
+	ret0, _ := ret[0].(api.Deployment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeployment indicates an expected call of GetDeployment.
+func (mr *MockClientAPIMockRecorder) GetDeployment(ctx, workspace, uid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeployment", reflect.TypeOf((*MockClientAPI)(nil).GetDeployment), ctx, workspace, uid)
+}
+
 // GetDeploymentRun mocks base method.
 func (m *MockClientAPI) GetDeploymentRun(ctx context.Context, workspace, deploymentUID, runUID string) (api.DeploymentRun, error) {
 	m.ctrl.T.Helper()
