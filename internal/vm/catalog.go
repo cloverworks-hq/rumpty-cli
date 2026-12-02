@@ -12,7 +12,7 @@ import (
 
 // Plans lists the VM plans that can be created now.
 func Plans(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading plans")
+	spin := term.StartLoading(rt.ErrOut(), "Loading plans")
 	plans, err := rt.API().ListPlans(ctx)
 	spin.Stop()
 	if err != nil {
@@ -42,7 +42,7 @@ func Plans(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error
 
 // Images lists the OS images VMs can boot from.
 func Images(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading images")
+	spin := term.StartLoading(rt.ErrOut(), "Loading images")
 	images, err := rt.API().ListImages(ctx)
 	spin.Stop()
 	if err != nil {
@@ -71,7 +71,7 @@ func Images(ctx context.Context, rt *app.Runtime, format term.OutputFormat) erro
 
 // Zones lists the zones VMs can be created in.
 func Zones(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading zones")
+	spin := term.StartLoading(rt.ErrOut(), "Loading zones")
 	zones, err := rt.API().ListZones(ctx)
 	spin.Stop()
 	if err != nil {

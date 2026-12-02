@@ -13,7 +13,7 @@ import (
 
 // Keys lists a bucket's S3 access keys.
 func Keys(ctx context.Context, rt *app.Runtime, bucketRef string, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Listing access keys")
@@ -41,7 +41,7 @@ func Keys(ctx context.Context, rt *app.Runtime, bucketRef string, format term.Ou
 
 // CreateKey creates a bucket access key and prints the one-time secret once.
 func CreateKey(ctx context.Context, rt *app.Runtime, bucketRef, name string, permissions []string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	bucket, err := resolveBucket(ctx, rt, bucketRef, workspace)
@@ -112,7 +112,7 @@ func waitKeyOperation(ctx context.Context, rt *app.Runtime, workspace, operation
 // RevokeKey revokes one access key of a bucket, resolved from the key's
 // name, access key id or uid.
 func RevokeKey(ctx context.Context, rt *app.Runtime, bucketRef, keyRef string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	bucket, err := resolveBucket(ctx, rt, bucketRef, workspace)

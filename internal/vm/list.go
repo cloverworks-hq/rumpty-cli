@@ -12,7 +12,7 @@ import (
 
 func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	spin := term.StartLoading(out(rt), "Loading VMs in "+workspace)
+	spin := term.StartLoading(rt.ErrOut(), "Loading VMs in "+workspace)
 	vms, err := rt.API().ListVMs(ctx, workspace)
 	spin.Stop()
 	if err != nil {

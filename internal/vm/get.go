@@ -17,7 +17,7 @@ type vmDetailOutput struct {
 
 // Get shows one VM, found by name, slug or uid, with its exposed apps.
 func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading "+strings.TrimSpace(ref))
+	spin := term.StartLoading(rt.ErrOut(), "Loading "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	found, err := Find(ctx, rt, ref)
 	if err != nil {

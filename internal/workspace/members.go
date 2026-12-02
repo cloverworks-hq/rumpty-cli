@@ -43,7 +43,7 @@ func ListMembers(ctx context.Context, rt *app.Runtime, wsRef string, format term
 
 // RmMember removes a member matched by username, email or membership uid.
 func RmMember(ctx context.Context, rt *app.Runtime, wsRef, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	ws, err := Find(ctx, rt, wsRef)
 	if err != nil {
 		return err
@@ -98,7 +98,7 @@ func SetRole(ctx context.Context, rt *app.Runtime, wsRef, ref, role string) erro
 		return fmt.Errorf("role must be admin, developer or viewer, got %q", role)
 	}
 
-	w := errOut(rt)
+	w := rt.ErrOut()
 	ws, err := Find(ctx, rt, wsRef)
 	if err != nil {
 		return err

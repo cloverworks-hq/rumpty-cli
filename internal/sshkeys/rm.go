@@ -12,7 +12,7 @@ import (
 
 // Rm removes an SSH public key matched by uid, name or fingerprint.
 func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding ssh key")

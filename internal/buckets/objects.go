@@ -3,8 +3,6 @@ package buckets
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -24,7 +22,7 @@ func findBucket(buckets []api.AssetBucket, ref, workspaceSlug string) (api.Asset
 }
 
 func resolveBucket(ctx context.Context, rt *app.Runtime, ref, workspace string) (api.AssetBucket, error) {
-	spin := term.StartLoading(errOut(rt), "Finding bucket")
+	spin := term.StartLoading(rt.ErrOut(), "Finding bucket")
 	buckets, err := rt.API().ListAssetBuckets(ctx, workspace)
 	spin.Stop()
 	if err != nil {
@@ -41,7 +39,7 @@ func Objects(ctx context.Context, rt *app.Runtime, bucketRef, prefix string, for
 		return err
 	}
 
-	spin := term.StartLoading(errOut(rt), "Listing objects in "+bucket.Name)
+	spin := term.StartLoading(rt.ErrOut(), "Listing objects in "+bucket.Name)
 	objects, err := rt.API().ListBucketObjects(ctx, workspace, bucket.UID)
 	spin.Stop()
 	if err != nil {
@@ -90,7 +88,7 @@ func Objects(ctx context.Context, rt *app.Runtime, bucketRef, prefix string, for
 
 // RmObject deletes one object matched by key, uid or filename.
 func RmObject(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	bucketRef, key, err := splitObjectRef(ref)
 	if err != nil {
 		return err
@@ -207,11 +205,4 @@ func humanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

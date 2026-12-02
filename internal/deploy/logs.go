@@ -19,7 +19,7 @@ const minRunPrefix = 8
 // Logs prints the build and deploy log of a deployment's latest run, or of
 // the run given by runRef (a run uid or a prefix of one).
 func Logs(ctx context.Context, rt *app.Runtime, ref, runRef string, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Loading logs for "+strings.TrimSpace(ref))
 	defer spin.Stop()
 
@@ -74,7 +74,7 @@ func runResult(run *api.DeploymentRun) error {
 
 // Runs lists a deployment's runs, newest first.
 func Runs(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(errOut(rt), "Loading runs for "+strings.TrimSpace(ref))
+	spin := term.StartLoading(rt.ErrOut(), "Loading runs for "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	deployment, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -103,7 +103,7 @@ func Runs(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFo
 	if err := table.Render(); err != nil {
 		return err
 	}
-	fmt.Fprintln(errOut(rt), term.Muted(errOut(rt), "Show a run's log with: rumpty deploy logs "+deployment.Slug+" --run <RUN>"))
+	fmt.Fprintln(rt.ErrOut(), term.Muted(rt.ErrOut(), "Show a run's log with: rumpty deploy logs "+deployment.Slug+" --run <RUN>"))
 	return nil
 }
 

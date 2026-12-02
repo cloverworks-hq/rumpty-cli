@@ -3,8 +3,6 @@ package kubernetes
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -21,7 +19,7 @@ const (
 // Rm deletes a cluster matched by uid, name or slug and waits for the delete
 // operation to finish.
 func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding cluster")
@@ -123,11 +121,4 @@ func findCluster(clusters []api.Cluster, ref, workspaceSlug string) (api.Cluster
 		}
 		return api.Cluster{}, fmt.Errorf("multiple clusters match %q: %s", ref, strings.Join(names, ", "))
 	}
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

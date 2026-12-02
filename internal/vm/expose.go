@@ -24,7 +24,7 @@ func Expose(ctx context.Context, rt *app.Runtime, ref string, port int, name str
 		protocol = "http"
 	}
 
-	spin := term.StartSpinner(out(rt), "Finding "+ref)
+	spin := term.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -72,7 +72,7 @@ func Unexpose(ctx context.Context, rt *app.Runtime, ref string, name string) err
 		return fmt.Errorf("app name is required")
 	}
 
-	spin := term.StartSpinner(out(rt), "Finding "+ref)
+	spin := term.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {

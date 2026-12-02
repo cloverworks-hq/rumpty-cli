@@ -1,6 +1,8 @@
 package app
 
 import (
+	"io"
+	"os"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -13,6 +15,15 @@ type Runtime struct {
 	Streams   term.Streams
 	APIClient api.ClientAPI // optional; used in tests
 	Browser   term.Browser  // optional; nil uses term.SystemBrowser
+}
+
+// ErrOut returns the stream for spinners and progress messages, so they stay
+// off stdout, or os.Stderr when the runtime has none.
+func (rt *Runtime) ErrOut() io.Writer {
+	if rt.Streams.ErrOut != nil {
+		return rt.Streams.ErrOut
+	}
+	return os.Stderr
 }
 
 func (rt *Runtime) OpenBrowser(url string) error {

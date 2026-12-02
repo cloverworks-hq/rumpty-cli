@@ -3,8 +3,6 @@ package apikeys
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -14,7 +12,7 @@ import (
 
 // Revoke revokes an API key matched by uid, name or token prefix.
 func Revoke(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Finding API key")
 	keys, err := rt.API().ListAPIKeys(ctx)
 	spin.Stop()
@@ -72,11 +70,4 @@ func findAPIKey(keys []api.APIKey, ref string) (api.APIKey, error) {
 		}
 		return api.APIKey{}, fmt.Errorf("multiple API keys match %q: %s", ref, strings.Join(names, ", "))
 	}
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

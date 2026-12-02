@@ -35,7 +35,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, s *Settings) erro
 	}
 
 	started := time.Now()
-	spin := rumptyterm.StartSpinner(out(rt), "Finding VMs")
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding VMs")
 	defer spin.Stop()
 	vms, err := resolveVMs(ctx, rt, s.VMs)
 	if err != nil {
@@ -93,7 +93,7 @@ func Update(ctx context.Context, rt *app.Runtime, ref string, s *Settings) error
 	}
 
 	started := time.Now()
-	spin := rumptyterm.StartSpinner(out(rt), "Finding "+ref)
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -134,7 +134,7 @@ func Update(ctx context.Context, rt *app.Runtime, ref string, s *Settings) error
 }
 
 func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	spin := rumptyterm.StartSpinner(out(rt), "Finding "+ref)
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -153,7 +153,7 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 	}
 
 	started := time.Now()
-	spin = rumptyterm.StartSpinner(out(rt), "Deleting "+lbName(&target))
+	spin = rumptyterm.StartSpinner(rt.ErrOut(), "Deleting "+lbName(&target))
 	defer spin.Stop()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	result, err := rt.API().DeleteLoadBalancer(ctx, workspace, target.UID, api.NewIdempotencyKey())
@@ -178,7 +178,7 @@ func AddTargets(ctx context.Context, rt *app.Runtime, ref string, vmRefs []strin
 		return fmt.Errorf("at least one VM is required")
 	}
 
-	spin := rumptyterm.StartSpinner(out(rt), "Finding "+ref)
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -214,7 +214,7 @@ func RemoveTarget(ctx context.Context, rt *app.Runtime, ref, vmRef string) error
 		return fmt.Errorf("vm name or uid is required")
 	}
 
-	spin := rumptyterm.StartSpinner(out(rt), "Finding "+ref)
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -271,5 +271,5 @@ func confirm(rt *app.Runtime, question string) (bool, error) {
 	if f, ok := in.(*os.File); ok && !term.IsTerminal(int(f.Fd())) { //nolint:gosec // stdin fd is small on supported platforms
 		return false, config.NewUsageError("refusing to delete without confirmation; pass --yes")
 	}
-	return rumptyterm.Confirm(in, out(rt), question)
+	return rumptyterm.Confirm(in, rt.ErrOut(), question)
 }

@@ -17,7 +17,7 @@ import (
 // Redeploy rebuilds and deploys a deployment's branch. With follow it streams
 // the new run's log until it finishes.
 func Redeploy(ctx context.Context, rt *app.Runtime, ref string, follow bool, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Starting a deploy of "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -43,7 +43,7 @@ func Redeploy(ctx context.Context, rt *app.Runtime, ref string, follow bool, for
 
 // Restart restarts the running app without rebuilding it.
 func Restart(ctx context.Context, rt *app.Runtime, ref string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Restarting "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -63,7 +63,7 @@ func Restart(ctx context.Context, rt *app.Runtime, ref string) error {
 // Rollback deploys an earlier run's image again without rebuilding. It asks
 // for confirmation unless yes is set, and refuses without a terminal.
 func Rollback(ctx context.Context, rt *app.Runtime, ref, runRef string, yes, follow bool, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Finding "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
 	if err != nil {

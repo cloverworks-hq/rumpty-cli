@@ -3,7 +3,6 @@ package deploy
 import (
 	"context"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -11,14 +10,9 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
-// errOut returns the error stream so loading spinners stay off stdout.
-func errOut(rt *app.Runtime) io.Writer {
-	return rt.Streams.ErrOut
-}
-
 // Ls lists the workspace's deployments, newest first.
 func Ls(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
-	spin := term.StartLoading(errOut(rt), "Listing deployments")
+	spin := term.StartLoading(rt.ErrOut(), "Listing deployments")
 	deployments, err := rt.API().ListDeployments(ctx, strings.TrimSpace(rt.Config.Workspace))
 	spin.Stop()
 	if err != nil {

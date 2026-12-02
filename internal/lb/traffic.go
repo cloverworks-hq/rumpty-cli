@@ -28,7 +28,7 @@ func Traffic(ctx context.Context, rt *app.Runtime, ref, window string, format te
 	if !validRange(window) {
 		return config.NewUsageError("--range must be one of %s", strings.Join(TrafficRanges, ", "))
 	}
-	spin := term.StartLoading(out(rt), "Loading traffic for "+ref)
+	spin := term.StartLoading(rt.ErrOut(), "Loading traffic for "+ref)
 	defer spin.Stop()
 	found, err := Find(ctx, rt, ref)
 	if err != nil {

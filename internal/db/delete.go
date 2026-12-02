@@ -3,8 +3,6 @@ package db
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -21,7 +19,7 @@ const (
 // Delete queues deletion of a database, confirming with the user first unless
 // yes is set. The database's snapshots are kept.
 func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	started := time.Now()
 	spin := term.StartSpinner(w, "Finding "+ref)
 	defer spin.Stop()
@@ -95,11 +93,4 @@ func waitForDelete(ctx context.Context, rt *app.Runtime, workspace, operationID,
 		case <-ticker.C:
 		}
 	}
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

@@ -13,7 +13,7 @@ import (
 // Attach attaches an available volume to a running VM in the same zone and
 // waits for the operation to finish.
 func Attach(ctx context.Context, rt *app.Runtime, volumeRef, vmRef string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding volume")
@@ -56,7 +56,7 @@ func Attach(ctx context.Context, rt *app.Runtime, volumeRef, vmRef string) error
 // Detach detaches an in-use volume from its VM and waits for the operation
 // to finish.
 func Detach(ctx context.Context, rt *app.Runtime, volumeRef string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding volume")

@@ -17,7 +17,7 @@ import (
 
 // Upload sends one local file to a bucket.
 func Upload(ctx context.Context, rt *app.Runtime, localPath, dest string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	bucketRef, key, err := splitUploadDest(dest)

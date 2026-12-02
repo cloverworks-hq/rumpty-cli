@@ -14,7 +14,7 @@ import (
 func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
-	spin := term.StartLoading(errOut(rt), "Loading clusters")
+	spin := term.StartLoading(rt.ErrOut(), "Loading clusters")
 	clusters, err := rt.API().ListClusters(ctx, workspace)
 	spin.Stop()
 	if err != nil {
@@ -26,7 +26,7 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 		return err
 	}
 
-	spin = term.StartLoading(errOut(rt), "Loading "+target.Name)
+	spin = term.StartLoading(rt.ErrOut(), "Loading "+target.Name)
 	cluster, err := rt.API().GetCluster(ctx, workspace, target.UID)
 	spin.Stop()
 	if err != nil {

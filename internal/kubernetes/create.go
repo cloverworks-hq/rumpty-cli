@@ -22,7 +22,7 @@ type CreateOpts struct {
 
 // Create queues a new Kubernetes cluster and waits until it is running.
 func Create(ctx context.Context, rt *app.Runtime, name string, opts CreateOpts) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Creating cluster "+name)

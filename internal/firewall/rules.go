@@ -33,7 +33,7 @@ func Add(ctx context.Context, rt *app.Runtime, policyRef string, opts *RuleOpts)
 	}
 
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	spin := term.StartLoading(errOut(rt), "Finding firewall policy")
+	spin := term.StartLoading(rt.ErrOut(), "Finding firewall policy")
 	policies, err := rt.API().ListFirewallPolicies(ctx, workspace)
 	spin.Stop()
 	if err != nil {
@@ -53,7 +53,7 @@ func Add(ctx context.Context, rt *app.Runtime, policyRef string, opts *RuleOpts)
 		protocol = "tcp"
 	}
 
-	spin = term.StartLoading(errOut(rt), "Adding rule to "+policy.Name)
+	spin = term.StartLoading(rt.ErrOut(), "Adding rule to "+policy.Name)
 	result, err := rt.API().AddFirewallRule(ctx, workspace, policy.UID, &api.AddFirewallRuleRequest{
 		Direction:   direction,
 		Action:      "allow",
@@ -72,7 +72,7 @@ func Add(ctx context.Context, rt *app.Runtime, policyRef string, opts *RuleOpts)
 	line := fmt.Sprintf("Added rule %s from %s to %s", describeRule(&result.FirewallRule), opts.Source, policy.Name)
 	fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, line))
 	if result.OperationID != "" {
-		spin = term.StartLoading(errOut(rt), "Applying the policy")
+		spin = term.StartLoading(rt.ErrOut(), "Applying the policy")
 		err := waitForPolicyApply(ctx, rt, workspace, result.OperationID, spin)
 		if err != nil {
 			return err
@@ -85,7 +85,7 @@ func Add(ctx context.Context, rt *app.Runtime, policyRef string, opts *RuleOpts)
 
 // RmRule deletes one rule from a firewall policy.
 func RmRule(ctx context.Context, rt *app.Runtime, policyRef, ruleRef string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding firewall policy")

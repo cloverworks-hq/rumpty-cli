@@ -29,7 +29,7 @@ type EnvVar struct {
 // EnvLs lists a deployment's environment variables, values hidden unless
 // reveal is set.
 func EnvLs(ctx context.Context, rt *app.Runtime, ref string, reveal bool, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Loading variables for "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	deployment, err := Find(ctx, rt, ref)
@@ -180,7 +180,7 @@ func dotenvValue(raw string) string {
 // New variables are secret unless plain is set; existing ones keep their
 // setting unless plain is set.
 func EnvSet(ctx context.Context, rt *app.Runtime, ref string, pairs []api.SetDeploymentEnvVarRequest, plain, apply bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Saving variables for "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	deployment, err := Find(ctx, rt, ref)
@@ -225,7 +225,7 @@ func EnvSet(ctx context.Context, rt *app.Runtime, ref string, pairs []api.SetDep
 // EnvUnset removes variables and, when apply is set, makes the change live.
 // Every key must exist; nothing is removed otherwise.
 func EnvUnset(ctx context.Context, rt *app.Runtime, ref string, keys []string, apply bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Removing variables from "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	deployment, err := Find(ctx, rt, ref)
@@ -269,7 +269,7 @@ func EnvUnset(ctx context.Context, rt *app.Runtime, ref string, keys []string, a
 // applyEnv makes saved variable changes live: apps built from a repository
 // are rebuilt, prebuilt images are restarted with the new values.
 func applyEnv(ctx context.Context, rt *app.Runtime, deployment *api.Deployment, apply bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	if !apply {
 		fmt.Fprintln(w, term.Muted(w, "Not applied yet. Apply with: rumpty deploy redeploy "+deployment.Slug))
 		return nil

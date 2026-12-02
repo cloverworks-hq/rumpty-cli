@@ -16,7 +16,7 @@ import (
 
 // Cp downloads one object from a bucket to a local file.
 func Cp(ctx context.Context, rt *app.Runtime, source, localPath string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	bucketRef, key, err := splitObjectRef(source)

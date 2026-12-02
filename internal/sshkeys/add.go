@@ -3,7 +3,6 @@ package sshkeys
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +18,7 @@ import (
 // validates it, and adds it to the account. An empty name uses the key's
 // comment, falling back to the filename.
 func Add(ctx context.Context, rt *app.Runtime, path, name string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Reading ssh key")
 	pubKey, keyName, err := loadPublicKey(path, name)
 	spin.Stop()
@@ -83,11 +82,4 @@ func firstNonEmptyLine(s string) string {
 		}
 	}
 	return ""
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

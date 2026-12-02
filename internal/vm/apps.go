@@ -11,7 +11,7 @@ import (
 )
 
 func ListApps(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading exposed apps for "+ref)
+	spin := term.StartLoading(rt.ErrOut(), "Loading exposed apps for "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {

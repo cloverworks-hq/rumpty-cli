@@ -43,7 +43,7 @@ func Copy(ctx context.Context, rt *app.Runtime, src, dest string, opts *Options,
 
 	var spin *term.Spinner
 	if opts == nil || !opts.Debug {
-		spin = term.StartSpinner(stderr(rt), "Preparing file transfer for "+vmRef)
+		spin = term.StartSpinner(rt.ErrOut(), "Preparing file transfer for "+vmRef)
 	}
 	defer stopSpinner(spin)
 
@@ -67,7 +67,7 @@ func Copy(ctx context.Context, rt *app.Runtime, src, dest string, opts *Options,
 	proxyCommand := buildProxyCommand(sshBin, &session, keyPath, certPath, debug)
 	stopSpinner(spin)
 	if !debug {
-		term.Statusf(stderr(rt), "Transferring files as %s", session.Username)
+		term.Statusf(rt.ErrOut(), "Transferring files as %s", session.Username)
 	}
 
 	return copyWithFallback(ctx, rt, &copySession{
@@ -78,7 +78,7 @@ func Copy(ctx context.Context, rt *app.Runtime, src, dest string, opts *Options,
 		opts:         opts,
 		recursive:    copyRecursive(paths, recursive),
 		keyDir:       filepath.Dir(keyPath),
-		errOut:       stderr(rt),
+		errOut:       rt.ErrOut(),
 		showProgress: !debug && term.IsInteractive(os.Stdout),
 	})
 }
@@ -137,7 +137,7 @@ func tryRsync(ctx context.Context, cs *copySession) (string, error) {
 }
 
 func warnCopyFallback(rt *app.Runtime, reason string) {
-	fmt.Fprintf(stderr(rt), "rumpty: %s, falling back to scp\n", reason)
+	fmt.Fprintf(rt.ErrOut(), "rumpty: %s, falling back to scp\n", reason)
 	rumptylog.Warn("copy falling back to scp", "reason", reason)
 }
 

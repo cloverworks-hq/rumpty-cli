@@ -3,8 +3,6 @@ package billing
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -16,7 +14,7 @@ import (
 // List prints the account's invoices as a table or JSON.
 func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	w := rt.Streams.Out
-	spin := term.StartLoading(errOut(rt), "Loading invoices")
+	spin := term.StartLoading(rt.ErrOut(), "Loading invoices")
 	invoices, err := rt.API().ListInvoices(ctx)
 	spin.Stop()
 	if err != nil {
@@ -78,11 +76,4 @@ func fullDate(raw string) string {
 		return raw
 	}
 	return t.Format("Jan 2, 2006")
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

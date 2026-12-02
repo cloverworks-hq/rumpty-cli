@@ -46,7 +46,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, opts CreateOpts) 
 		}
 	}
 
-	spin := term.StartLoading(errOut(rt), "Creating API key "+name)
+	spin := term.StartLoading(rt.ErrOut(), "Creating API key "+name)
 	result, err := rt.API().CreateAPIKey(ctx, api.CreateAPIKeyRequest{
 		Name:          name,
 		ExpiresInDays: opts.ExpiresDays,
@@ -60,7 +60,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, opts CreateOpts) 
 	}
 
 	fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, fmt.Sprintf("Created API key %s (prefix %s, scope %s)", result.Name, result.Prefix, scopeOf(result.Scopes))))
-	fmt.Fprintln(rt.Streams.Out, term.Muted(errOut(rt), "The token is shown only once; store it securely, it cannot be retrieved again"))
+	fmt.Fprintln(rt.Streams.Out, term.Muted(rt.ErrOut(), "The token is shown only once; store it securely, it cannot be retrieved again"))
 	fmt.Fprintln(rt.Streams.Out, result.Token)
 	return nil
 }

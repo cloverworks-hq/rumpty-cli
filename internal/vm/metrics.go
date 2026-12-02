@@ -10,7 +10,7 @@ import (
 )
 
 func Metrics(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading metrics for "+strings.TrimSpace(ref))
+	spin := term.StartLoading(rt.ErrOut(), "Loading metrics for "+strings.TrimSpace(ref))
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {

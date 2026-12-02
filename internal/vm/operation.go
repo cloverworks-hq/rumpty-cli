@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -41,7 +40,7 @@ func confirmDelete(rt *app.Runtime, target *api.VM) error {
 	if !rt.Streams.InputIsTerminal() {
 		return fmt.Errorf("refusing to delete VM %s without confirmation; pass --yes to skip the prompt", target.Slug)
 	}
-	return confirmTypedName(rt.Streams.In, out(rt), target.Slug)
+	return confirmTypedName(rt.Streams.In, rt.ErrOut(), target.Slug)
 }
 
 func confirmTypedName(in io.Reader, w io.Writer, slug string) error {
@@ -60,7 +59,7 @@ func confirmTypedName(in io.Reader, w io.Writer, slug string) error {
 }
 
 func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn lifecycleFunc, confirm func(*api.VM) error) error {
-	w := out(rt)
+	w := rt.ErrOut()
 	started := time.Now()
 	spin := term.StartSpinner(w, "Finding "+ref)
 	defer func() { spin.Stop() }()
@@ -98,11 +97,4 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 
 	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("%s %s", doneLabel(action, target.Slug), term.Muted(w, "("+term.Elapsed(time.Since(started))+")"))))
 	return nil
-}
-
-func out(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

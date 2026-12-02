@@ -3,8 +3,6 @@ package volume
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -24,7 +22,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, sizeGiB int, zone
 		return fmt.Errorf("volume size must be between 1 and 1024 GiB, got %d", sizeGiB)
 	}
 
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	spin := term.StartLoading(w, "Creating volume "+name)
 	result, err := rt.API().CreateVolume(ctx, workspace, api.CreateVolumeRequest{
@@ -51,7 +49,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, sizeGiB int, zone
 
 // Rm deletes a volume matched by uid, name or slug.
 func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding volume")
@@ -153,11 +151,4 @@ func findVolume(volumes []api.Volume, ref, workspaceSlug string) (api.Volume, er
 		}
 		return api.Volume{}, fmt.Errorf("multiple volumes match %q: %s", ref, strings.Join(uids, ", "))
 	}
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

@@ -13,7 +13,7 @@ import (
 
 // ListSnapshots shows a VM's snapshots, newest first, found by VM name, slug or uid.
 func ListSnapshots(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading snapshots for "+ref)
+	spin := term.StartLoading(rt.ErrOut(), "Loading snapshots for "+ref)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -74,7 +74,7 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) er
 	if name == "" {
 		name = started.UTC().Format("snapshot-20060102-150405")
 	}
-	spin := term.StartSpinner(out(rt), "Finding "+vmRef)
+	spin := term.StartSpinner(rt.ErrOut(), "Finding "+vmRef)
 	defer spin.Stop()
 	target, err := Find(ctx, rt, vmRef)
 	if err != nil {
@@ -119,7 +119,7 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) er
 // refuses unless yes is set. Deletion is asynchronous, so it waits for the
 // operation to finish.
 func DeleteSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef string, yes bool) error {
-	w := out(rt)
+	w := rt.ErrOut()
 	started := time.Now()
 	spin := term.StartSpinner(w, "Finding "+vmRef)
 	defer func() { spin.Stop() }()

@@ -37,7 +37,7 @@ var finishedRunStatus = map[string]bool{"ready": true, "failed": true, "canceled
 // finishes, with an error if it failed or was canceled. Ctrl-C stops it
 // without an error.
 func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Loading logs for "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
 	if err != nil {
@@ -118,7 +118,7 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 
 // FollowApp prints the running app's output until Ctrl-C.
 func FollowApp(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Connecting to "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
 	spin.Stop()

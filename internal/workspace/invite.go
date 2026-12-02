@@ -3,8 +3,6 @@ package workspace
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -25,7 +23,7 @@ func Invite(ctx context.Context, rt *app.Runtime, wsRef, email, role string) err
 		return fmt.Errorf("email is required")
 	}
 
-	w := errOut(rt)
+	w := rt.ErrOut()
 	ws, err := Find(ctx, rt, wsRef)
 	if err != nil {
 		return err
@@ -43,11 +41,4 @@ func Invite(ctx context.Context, rt *app.Runtime, wsRef, email, role string) err
 
 	fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, fmt.Sprintf("Invited %s as %s (expires %s)", invitation.Email, invitation.Role, invitation.ExpiresAt)))
 	return nil
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

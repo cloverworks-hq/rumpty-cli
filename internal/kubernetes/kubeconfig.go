@@ -13,7 +13,7 @@ import (
 
 // Kubeconfig writes a cluster's kubeconfig so kubectl can use it.
 func Kubeconfig(ctx context.Context, rt *app.Runtime, ref, output string, force bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding cluster")

@@ -11,7 +11,7 @@ import (
 
 func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	spin := term.StartLoading(errOut(rt), "Loading SSH keys")
+	spin := term.StartLoading(rt.ErrOut(), "Loading SSH keys")
 	keys, err := rt.API().ListSSHKeys(ctx, workspace)
 	spin.Stop()
 	if err != nil {

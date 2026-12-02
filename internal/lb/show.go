@@ -12,7 +12,7 @@ import (
 
 func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	spin := term.StartLoading(out(rt), "Loading load balancers in "+workspace)
+	spin := term.StartLoading(rt.ErrOut(), "Loading load balancers in "+workspace)
 	lbs, err := rt.API().ListLoadBalancers(ctx, workspace)
 	spin.Stop()
 	if err != nil {
@@ -48,7 +48,7 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 }
 
 func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFormat) error {
-	spin := term.StartLoading(out(rt), "Loading "+ref)
+	spin := term.StartLoading(rt.ErrOut(), "Loading "+ref)
 	defer spin.Stop()
 	found, err := Find(ctx, rt, ref)
 	if err != nil {

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -109,11 +107,4 @@ func failureError(lb *api.LoadBalancer, action string) error {
 		msg += fmt.Sprintf("\nThe load balancer still exists and is billed. Fix it with: rumpty lb update %s ...\nOr remove it with: rumpty lb delete %s", lbName(lb), lbName(lb))
 	}
 	return errors.New(msg)
-}
-
-func out(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }

@@ -14,7 +14,7 @@ import (
 func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
-	spin := term.StartLoading(errOut(rt), "Loading clusters")
+	spin := term.StartLoading(rt.ErrOut(), "Loading clusters")
 	clusters, err := rt.API().ListClusters(ctx, workspace)
 	spin.Stop()
 	if err != nil {

@@ -16,7 +16,7 @@ var validResourceTypes = []string{"vm", "database", "deployment"}
 
 // Attach attaches a firewall policy to a VM, database or deployment.
 func Attach(ctx context.Context, rt *app.Runtime, policyRef, resourceRef, resourceType string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding firewall policy")
@@ -61,7 +61,7 @@ func Attach(ctx context.Context, rt *app.Runtime, policyRef, resourceRef, resour
 // Detach removes one attachment of a firewall policy, matched by the
 // resource's uid, name or slug.
 func Detach(ctx context.Context, rt *app.Runtime, policyRef, resourceRef, resourceType string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding firewall policy")
@@ -113,7 +113,7 @@ func validType(t string) bool {
 func resolveResource(ctx context.Context, rt *app.Runtime, workspace, resourceRef, resourceType string) (string, string, string, error) {
 	switch resourceType {
 	case "":
-		spin := term.StartLoading(errOut(rt), "Finding the resource")
+		spin := term.StartLoading(rt.ErrOut(), "Finding the resource")
 		vms, err := rt.API().ListVMs(ctx, workspace)
 		if err == nil {
 			if vm, mErr := findVM(vms, resourceRef, workspace); mErr == nil {
@@ -131,7 +131,7 @@ func resolveResource(ctx context.Context, rt *app.Runtime, workspace, resourceRe
 		}
 		return "", "", "", fmt.Errorf("no VM or database %q in workspace %s; for a deployment pass --type deployment and its uid", resourceRef, workspace)
 	case "vm":
-		spin := term.StartLoading(errOut(rt), "Finding the VM")
+		spin := term.StartLoading(rt.ErrOut(), "Finding the VM")
 		vms, err := rt.API().ListVMs(ctx, workspace)
 		spin.Stop()
 		if err != nil {
@@ -143,7 +143,7 @@ func resolveResource(ctx context.Context, rt *app.Runtime, workspace, resourceRe
 		}
 		return "vm", vm.UID, vm.Name, nil
 	case "database":
-		spin := term.StartLoading(errOut(rt), "Finding the database")
+		spin := term.StartLoading(rt.ErrOut(), "Finding the database")
 		dbs, err := rt.API().ListDatabases(ctx, workspace)
 		spin.Stop()
 		if err != nil {

@@ -70,7 +70,7 @@ func Exec(ctx context.Context, rt *app.Runtime, ref string, command []string, op
 func connect(ctx context.Context, rt *app.Runtime, vmRef string, opts *Options) error {
 	var spin *term.Spinner
 	if opts == nil || !opts.Debug {
-		spin = term.StartSpinner(stderr(rt), prepareStatus(vmRef, opts))
+		spin = term.StartSpinner(rt.ErrOut(), prepareStatus(vmRef, opts))
 	}
 	defer stopSpinner(spin)
 
@@ -130,13 +130,6 @@ func obtainSession(ctx context.Context, rt *app.Runtime, vmRef string, opts *Opt
 	}
 	sessionCache.put(apiURL, workspace, vmRef, user, key, &session)
 	return key, session, nil
-}
-
-func stderr(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }
 
 func guestUser(opts *Options) string {

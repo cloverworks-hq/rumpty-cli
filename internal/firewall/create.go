@@ -3,8 +3,6 @@ package firewall
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -14,7 +12,7 @@ import (
 
 // Create makes a new firewall policy with its two default rules.
 func Create(ctx context.Context, rt *app.Runtime, name, description string) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Creating firewall policy "+name)
 	policy, err := rt.API().CreateFirewallPolicy(ctx, strings.TrimSpace(rt.Config.Workspace), api.CreateFirewallPolicyRequest{
 		Name:        name,
@@ -35,7 +33,7 @@ func Create(ctx context.Context, rt *app.Runtime, name, description string) erro
 
 // Rm deletes a firewall policy matched by uid, name or slug.
 func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
-	w := errOut(rt)
+	w := rt.ErrOut()
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 
 	spin := term.StartLoading(w, "Finding firewall policy")
@@ -95,11 +93,4 @@ func findPolicy(policies []api.FirewallPolicy, ref, workspaceSlug string) (api.F
 		}
 		return api.FirewallPolicy{}, fmt.Errorf("multiple firewall policies match %q: %s", ref, strings.Join(names, ", "))
 	}
-}
-
-func errOut(rt *app.Runtime) io.Writer {
-	if rt.Streams.ErrOut != nil {
-		return rt.Streams.ErrOut
-	}
-	return os.Stderr
 }
