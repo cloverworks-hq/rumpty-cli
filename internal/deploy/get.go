@@ -10,14 +10,19 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
-// recentRunCount is how many of the latest runs Get shows.
-const recentRunCount = 5
+const (
+	// recentRunCount is how many of the latest runs Get shows.
+	recentRunCount = 5
+	// activityDays is how many days of run counts Get shows.
+	activityDays = 7
+)
 
 // Detail is a deployment with its most recent runs. It is the JSON shape of
 // `deploy get`.
 type Detail struct {
 	api.Deployment
-	RecentRuns []api.DeploymentRun `json:"recent_runs"`
+	RecentRuns []api.DeploymentRun         `json:"recent_runs"`
+	Activity   []api.DeploymentActivityDay `json:"activity"`
 }
 
 // Get shows one deployment: its settings, previews and latest runs.
@@ -33,7 +38,11 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 	if err != nil {
 		return err
 	}
-	runs, err := rt.API().ListDeploymentRuns(ctx, workspace, found.UID)
+	runs, err := rt.API().ListRecentDeploymentRuns(ctx, workspace, found.UID, recentRunCount)
+	if err != nil {
+		return err
+	}
+	activity, err := rt.API().GetDeploymentActivity(ctx, workspace, found.UID, activityDays)
 	if err != nil {
 		return err
 	}
@@ -44,7 +53,7 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 
 	w := rt.Streams.Out
 	if format == term.OutputJSON {
-		return term.WriteJSON(w, Detail{Deployment: d, RecentRuns: runs})
+		return term.WriteJSON(w, Detail{Deployment: d, RecentRuns: runs, Activity: activity})
 	}
 
 	field := func(label, value string) {
@@ -84,6 +93,20 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 		fmt.Fprintln(w, "No deploys yet.")
 	} else if err := renderRuns(w, runs); err != nil {
 		return err
+	}
+
+	fmt.Fprintln(w)
+	if len(activity) == 0 {
+		fmt.Fprintf(w, "No runs in the last %d days.\n", activityDays)
+	} else {
+		days := term.NewTable(w, "DAY", "RUNS", "SUCCEEDED", "FAILED")
+		for i := range activity {
+			a := &activity[i]
+			days.Row(a.Date, fmt.Sprint(a.Count), fmt.Sprint(a.Succeeded), fmt.Sprint(a.Failed))
+		}
+		if err := days.Render(); err != nil {
+			return err
+		}
 	}
 
 	if len(d.Previews) > 0 {

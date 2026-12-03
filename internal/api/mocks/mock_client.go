@@ -545,6 +545,21 @@ func (mr *MockClientAPIMockRecorder) GetDeployment(ctx, workspace, uid any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeployment", reflect.TypeOf((*MockClientAPI)(nil).GetDeployment), ctx, workspace, uid)
 }
 
+// GetDeploymentActivity mocks base method.
+func (m *MockClientAPI) GetDeploymentActivity(ctx context.Context, workspace, deploymentUID string, days int) ([]api.DeploymentActivityDay, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeploymentActivity", ctx, workspace, deploymentUID, days)
+	ret0, _ := ret[0].([]api.DeploymentActivityDay)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeploymentActivity indicates an expected call of GetDeploymentActivity.
+func (mr *MockClientAPIMockRecorder) GetDeploymentActivity(ctx, workspace, deploymentUID, days any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeploymentActivity", reflect.TypeOf((*MockClientAPI)(nil).GetDeploymentActivity), ctx, workspace, deploymentUID, days)
+}
+
 // GetDeploymentRun mocks base method.
 func (m *MockClientAPI) GetDeploymentRun(ctx context.Context, workspace, deploymentUID, runUID string) (api.DeploymentRun, error) {
 	m.ctrl.T.Helper()
@@ -933,6 +948,21 @@ func (m *MockClientAPI) ListPlans(ctx context.Context) ([]api.Plan, error) {
 func (mr *MockClientAPIMockRecorder) ListPlans(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlans", reflect.TypeOf((*MockClientAPI)(nil).ListPlans), ctx)
+}
+
+// ListRecentDeploymentRuns mocks base method.
+func (m *MockClientAPI) ListRecentDeploymentRuns(ctx context.Context, workspace, deploymentUID string, limit int) ([]api.DeploymentRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRecentDeploymentRuns", ctx, workspace, deploymentUID, limit)
+	ret0, _ := ret[0].([]api.DeploymentRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRecentDeploymentRuns indicates an expected call of ListRecentDeploymentRuns.
+func (mr *MockClientAPIMockRecorder) ListRecentDeploymentRuns(ctx, workspace, deploymentUID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentDeploymentRuns", reflect.TypeOf((*MockClientAPI)(nil).ListRecentDeploymentRuns), ctx, workspace, deploymentUID, limit)
 }
 
 // ListSSHKeys mocks base method.

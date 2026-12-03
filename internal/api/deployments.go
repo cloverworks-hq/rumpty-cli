@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/url"
+	"strconv"
 )
 
 // Deployment is one RumptyCloud deployment as the API returns it.
@@ -105,6 +106,14 @@ func (c *Client) ListDeployments(ctx context.Context, workspace string) ([]Deplo
 	return data, nil
 }
 
+// DeploymentActivityDay counts the runs a deployment started on one day.
+type DeploymentActivityDay struct {
+	Date      string `json:"date"`
+	Count     int    `json:"count"`
+	Succeeded int    `json:"succeeded"`
+	Failed    int    `json:"failed"`
+}
+
 // DeploymentRun is one build and deploy of a deployment.
 type DeploymentRun struct {
 	UID           string `json:"uid"`
@@ -152,6 +161,34 @@ func (c *Client) ListDeploymentRunLogs(ctx context.Context, workspace, deploymen
 	}
 	if data == nil {
 		return []DeploymentLogLine{}, nil
+	}
+	return data, nil
+}
+
+// ListRecentDeploymentRuns returns a deployment's newest runs, at most limit of
+// them, so a long history is not downloaded to show a few.
+func (c *Client) ListRecentDeploymentRuns(ctx context.Context, workspace, deploymentUID string, limit int) ([]DeploymentRun, error) {
+	var data []DeploymentRun
+	path := "/v1/deployments/" + url.PathEscape(deploymentUID) + "/runs?page_size=" + strconv.Itoa(limit)
+	if err := c.getWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, "")); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return []DeploymentRun{}, nil
+	}
+	return data, nil
+}
+
+// GetDeploymentActivity returns how many runs a deployment started on each of
+// the last days days, oldest first. Days without a run are left out.
+func (c *Client) GetDeploymentActivity(ctx context.Context, workspace, deploymentUID string, days int) ([]DeploymentActivityDay, error) {
+	var data []DeploymentActivityDay
+	path := "/v1/deployments/" + url.PathEscape(deploymentUID) + "/activity?days=" + strconv.Itoa(days)
+	if err := c.getWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, "")); err != nil {
+		return nil, err
+	}
+	if data == nil {
+		return []DeploymentActivityDay{}, nil
 	}
 	return data, nil
 }

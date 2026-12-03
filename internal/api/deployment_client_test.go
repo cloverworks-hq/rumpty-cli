@@ -56,3 +56,53 @@ func TestClient_GetDeployment_notFound(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "deployment not found")
 }
+
+func TestClient_ListRecentDeploymentRuns_sendsPageSize(t *testing.T) {
+	t.Parallel()
+
+	var query, path string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		path = r.URL.Path
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`[{"uid":"run-1","status":"ready"}]`)))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").ListRecentDeploymentRuns(context.Background(), "acme", "dep-1", 5)
+	require.NoError(t, err)
+	assert.Equal(t, "/v1/deployments/dep-1/runs", path)
+	assert.Equal(t, "page_size=5", query)
+	require.Len(t, got, 1)
+	assert.Equal(t, "run-1", got[0].UID)
+}
+
+func TestClient_GetDeploymentActivity(t *testing.T) {
+	t.Parallel()
+
+	var query, path, workspace string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		path = r.URL.Path
+		workspace = r.Header.Get("X-Workspace-Slug")
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`[{"date":"2026-11-18","count":2,"succeeded":1,"failed":1}]`)))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").GetDeploymentActivity(context.Background(), "acme", "dep-1", 7)
+	require.NoError(t, err)
+	assert.Equal(t, "acme", workspace)
+	assert.Equal(t, "/v1/deployments/dep-1/activity", path)
+	assert.Equal(t, "days=7", query)
+	assert.Equal(t, []api.DeploymentActivityDay{{Date: "2026-11-18", Count: 2, Succeeded: 1, Failed: 1}}, got)
+}
+
+func TestClient_GetDeploymentActivity_nullIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", nil))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").GetDeploymentActivity(context.Background(), "acme", "dep-1", 7)
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
+}
