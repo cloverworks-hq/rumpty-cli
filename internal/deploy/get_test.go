@@ -106,3 +106,65 @@ func TestGet_notFound(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
 }
+
+func getWith(t *testing.T, change func(*api.Deployment)) string {
+	t.Helper()
+	mock := mocks.NewMockClientAPI(gomock.NewController(t))
+	d := getDetails()
+	change(&d)
+	mock.EXPECT().ListDeployments(gomock.Any(), "prod-team").Return([]api.Deployment{testDeployment()}, nil)
+	mock.EXPECT().GetDeployment(gomock.Any(), "prod-team", "dep-1").Return(d, nil)
+	mock.EXPECT().ListRecentDeploymentRuns(gomock.Any(), "prod-team", "dep-1", 5).Return(nil, nil)
+	mock.EXPECT().GetDeploymentActivity(gomock.Any(), "prod-team", "dep-1", 7).Return(nil, nil)
+	rt, out := newDeployRuntime(t, mock)
+
+	require.NoError(t, deploy.Get(context.Background(), rt, "cryptotax", term.OutputTable))
+	return out.String()
+}
+
+func TestGet_scaleToZero(t *testing.T) {
+	assert.Contains(t, getWith(t, func(d *api.Deployment) {}), "Scale to zero:  off")
+	s := getWith(t, func(d *api.Deployment) { d.ScaleToZeroEnabled, d.ScaleToZeroIdleMinutes = true, 5 })
+	assert.Contains(t, s, "Scale to zero:  on (5m idle)")
+	s = getWith(t, func(d *api.Deployment) { d.ScaleToZeroEnabled = true })
+	assert.Contains(t, s, "Scale to zero:  on\n")
+}
+
+func TestGet_envChanges(t *testing.T) {
+	assert.NotContains(t, getWith(t, func(d *api.Deployment) {}), "Env changes")
+
+	s := getWith(t, func(d *api.Deployment) { d.EnvChangesPending = true })
+	assert.Contains(t, s, "Env changes:    pending, run rumpty deploy redeploy cryptotax")
+	assert.NotContains(t, s, "rebuild")
+
+	s = getWith(t, func(d *api.Deployment) { d.EnvChangesPending, d.EnvChangesRequireBuild = true, true })
+	assert.Contains(t, s, "pending, a rebuild is needed, run rumpty deploy redeploy cryptotax")
+}
+
+func TestGet_replicas(t *testing.T) {
+	// Without running_replicas, current_replicas is the running count.
+	assert.Contains(t, getWith(t, func(d *api.Deployment) {}), "2 running (min 1, max 3)")
+
+	// With it, an app that is asleep shows 0 running and its configured size.
+	asleep := 0
+	s := getWith(t, func(d *api.Deployment) { d.RunningReplicas = &asleep })
+	assert.Contains(t, s, "0 running (size 2, min 1, max 3)")
+}
+
+func TestGet_fractionalCPU(t *testing.T) {
+	s := getWith(t, func(d *api.Deployment) { d.CPULimitMillis = 500 })
+	assert.Contains(t, s, "Launch (0.5 vCPU, 512 MiB)")
+}
+
+func TestGet_crashloopAndLastFailure(t *testing.T) {
+	s := getWith(t, func(d *api.Deployment) {
+		d.LastFailure = "health check failed"
+		d.Crashloop = &api.DeploymentCrashloop{State: "paused", Reason: "exited with code 1"}
+	})
+	assert.Contains(t, s, "Last failure:   health check failed")
+	assert.Contains(t, s, "Crash loop:     paused exited with code 1")
+
+	s = getWith(t, func(d *api.Deployment) {})
+	assert.NotContains(t, s, "Last failure")
+	assert.NotContains(t, s, "Crash loop")
+}

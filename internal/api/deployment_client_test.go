@@ -20,7 +20,8 @@ func TestClient_GetDeployment(t *testing.T) {
 		"plan_slug": "launch", "vcpu": 1, "hourly_price_micros": 1250,
 		"scale_to_zero_idle_minutes": 15,
 		"previews": [{"uid": "pv-1", "pr_number": 42, "branch": "fix", "status": "ready", "public_url": "https://pr-42.example.app"}],
-		"crashloop": {"state": "backoff", "reason": "exit 1"}
+		"crashloop": {"state": "paused", "reason": "exit 1"},
+		"running_replicas": 0
 	}`)
 
 	var workspace, path string
@@ -42,7 +43,10 @@ func TestClient_GetDeployment(t *testing.T) {
 	require.Len(t, got.Previews, 1)
 	assert.Equal(t, 42, got.Previews[0].PRNumber)
 	require.NotNil(t, got.Crashloop)
+	assert.Equal(t, "paused", got.Crashloop.State)
 	assert.Equal(t, "exit 1", got.Crashloop.Reason)
+	require.NotNil(t, got.RunningReplicas)
+	assert.Equal(t, 0, *got.RunningReplicas)
 }
 
 func TestClient_GetDeployment_notFound(t *testing.T) {

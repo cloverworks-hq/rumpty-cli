@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -74,12 +75,16 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 	field("Custom domain", d.CustomDomain)
 	field("Plan", planText(&d))
 	field("Replicas", replicasText(&d))
+	field("Scale to zero", scaleToZeroText(&d))
 	field("Repository", d.GitRepoFullName)
 	field("Branch", d.Branch)
 	field("App type", d.AppType)
 	field("Build", d.BuildMethod)
 	field("Port", portText(d.Port))
 	field("Auto deploy", onOff(d.AutoDeployEnabled))
+	if d.EnvChangesPending {
+		field("Env changes", envChangesText(&d))
+	}
 	field("Created", formatTime(d.CreatedAt, "2006-01-02 15:04"))
 	if d.LastFailure != "" {
 		field("Last failure", d.LastFailure)
@@ -136,21 +141,44 @@ func planText(d *api.Deployment) string {
 }
 
 func cpuText(millis int64) string {
-	if millis%1000 == 0 {
-		return fmt.Sprintf("%d vCPU", millis/1000)
-	}
-	return fmt.Sprintf("%d m CPU", millis)
+	return strconv.FormatFloat(float64(millis)/1000, 'f', -1, 64) + " vCPU"
 }
 
+// replicasText says how many replicas run now and, when the API says it, the
+// size the app is configured for. current_replicas is that configured size: it
+// stays put while an app is asleep, so it is only the running count on API
+// versions that do not send running_replicas.
 func replicasText(d *api.Deployment) string {
-	if d.MaxReplicas == 0 && d.CurrentReplicas == 0 {
+	if d.MaxReplicas == 0 && d.CurrentReplicas == 0 && d.RunningReplicas == nil {
 		return ""
 	}
-	s := fmt.Sprintf("%d running", d.CurrentReplicas)
-	if d.MaxReplicas > 0 {
-		s += fmt.Sprintf(" (min %d, max %d)", d.MinReplicas, d.MaxReplicas)
+	if d.RunningReplicas == nil {
+		s := fmt.Sprintf("%d running", d.CurrentReplicas)
+		if d.MaxReplicas > 0 {
+			s += fmt.Sprintf(" (min %d, max %d)", d.MinReplicas, d.MaxReplicas)
+		}
+		return s
 	}
-	return s
+	return fmt.Sprintf("%d running (size %d, min %d, max %d)", *d.RunningReplicas, d.CurrentReplicas, d.MinReplicas, d.MaxReplicas)
+}
+
+func scaleToZeroText(d *api.Deployment) string {
+	if !d.ScaleToZeroEnabled {
+		return "off"
+	}
+	if d.ScaleToZeroIdleMinutes > 0 {
+		return fmt.Sprintf("on (%dm idle)", d.ScaleToZeroIdleMinutes)
+	}
+	return "on"
+}
+
+// envChangesText tells the user what staged environment changes need.
+func envChangesText(d *api.Deployment) string {
+	redeploy := "run rumpty deploy redeploy " + d.Slug
+	if d.EnvChangesRequireBuild {
+		return "pending, a rebuild is needed, " + redeploy
+	}
+	return "pending, " + redeploy
 }
 
 func portText(p int) string {

@@ -8,38 +8,41 @@ import (
 
 // Deployment is one RumptyCloud deployment as the API returns it.
 type Deployment struct {
-	UID                    string `json:"uid"`
-	Name                   string `json:"name"`
-	Slug                   string `json:"slug"`
-	Status                 string `json:"status"`
-	DisplayStatus          string `json:"display_status,omitempty"`
-	PlanSlug               string `json:"plan_slug"`
-	PlanName               string `json:"plan_name,omitempty"`
-	CPULimitMillis         int64  `json:"cpu_limit_millis,omitempty"`
-	MemoryMiB              int64  `json:"memory_mib,omitempty"`
-	MonthlyPriceCents      int64  `json:"monthly_price_cents,omitempty"`
-	Currency               string `json:"currency,omitempty"`
-	RepoURL                string `json:"repo_url"`
-	GitProvider            string `json:"git_provider,omitempty"`
-	GitRepoFullName        string `json:"git_repo_full_name,omitempty"`
-	Branch                 string `json:"branch"`
-	RootDirectory          string `json:"root_directory,omitempty"`
-	AppType                string `json:"app_type"`
-	BuildMethod            string `json:"build_method"`
-	BuildCommand           string `json:"build_command,omitempty"`
-	StartCommand           string `json:"start_command,omitempty"`
-	HealthCheckPath        string `json:"health_check_path,omitempty"`
-	Port                   int    `json:"port"`
-	AutoDeployEnabled      bool   `json:"auto_deploy_enabled"`
-	SecurityScanEnabled    bool   `json:"security_scan_enabled"`
-	PreviewAppsEnabled     bool   `json:"preview_apps_enabled"`
-	ArtifactRetention      int    `json:"artifact_retention"`
-	VolumeMountPath        string `json:"volume_mount_path,omitempty"`
-	VolumeSizeGiB          int    `json:"volume_size_gib,omitempty"`
-	ScaleToZeroEnabled     bool   `json:"scale_to_zero_enabled,omitempty"`
-	MinReplicas            int    `json:"min_replicas,omitempty"`
-	MaxReplicas            int    `json:"max_replicas,omitempty"`
-	CurrentReplicas        int    `json:"current_replicas,omitempty"`
+	UID                 string `json:"uid"`
+	Name                string `json:"name"`
+	Slug                string `json:"slug"`
+	Status              string `json:"status"`
+	DisplayStatus       string `json:"display_status,omitempty"`
+	PlanSlug            string `json:"plan_slug"`
+	PlanName            string `json:"plan_name,omitempty"`
+	CPULimitMillis      int64  `json:"cpu_limit_millis,omitempty"`
+	MemoryMiB           int64  `json:"memory_mib,omitempty"`
+	MonthlyPriceCents   int64  `json:"monthly_price_cents,omitempty"`
+	Currency            string `json:"currency,omitempty"`
+	RepoURL             string `json:"repo_url"`
+	GitProvider         string `json:"git_provider,omitempty"`
+	GitRepoFullName     string `json:"git_repo_full_name,omitempty"`
+	Branch              string `json:"branch"`
+	RootDirectory       string `json:"root_directory,omitempty"`
+	AppType             string `json:"app_type"`
+	BuildMethod         string `json:"build_method"`
+	BuildCommand        string `json:"build_command,omitempty"`
+	StartCommand        string `json:"start_command,omitempty"`
+	HealthCheckPath     string `json:"health_check_path,omitempty"`
+	Port                int    `json:"port"`
+	AutoDeployEnabled   bool   `json:"auto_deploy_enabled"`
+	SecurityScanEnabled bool   `json:"security_scan_enabled"`
+	PreviewAppsEnabled  bool   `json:"preview_apps_enabled"`
+	ArtifactRetention   int    `json:"artifact_retention"`
+	VolumeMountPath     string `json:"volume_mount_path,omitempty"`
+	VolumeSizeGiB       int    `json:"volume_size_gib,omitempty"`
+	ScaleToZeroEnabled  bool   `json:"scale_to_zero_enabled,omitempty"`
+	MinReplicas         int    `json:"min_replicas,omitempty"`
+	MaxReplicas         int    `json:"max_replicas,omitempty"`
+	CurrentReplicas     int    `json:"current_replicas,omitempty"`
+	// RunningReplicas is how many replicas are running now (0 while an app is
+	// asleep). Older API versions leave it out.
+	RunningReplicas        *int   `json:"running_replicas,omitempty"`
 	AppUID                 string `json:"app_uid,omitempty"`
 	CustomDomain           string `json:"custom_domain,omitempty"`
 	LastRunUID             string `json:"last_run_uid,omitempty"`
