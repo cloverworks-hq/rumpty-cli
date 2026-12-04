@@ -107,6 +107,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `workspaces` | List workspaces you can access |
 | `mcp` | Show how to connect Cursor, Claude Code, VS Code and other AI clients to Rumpty MCP; `mcp install <client>` writes the config for you |
 | `billing invoices` | List your invoices |
+| `audit ls` | Show the audit log, newest first, with `--action`, `--resource-type`, `--from`, `--to` and `--limit` filters; `--trail` shows every member's activity in a workspace (owner or admin); `-o json` for JSON |
 | `ws members` | List a workspace's members and their roles; `-o json` for JSON |
 | `ws invitations` | List or revoke pending workspace invitations |
 | `db rm` | Delete a managed database (asks for confirmation) |

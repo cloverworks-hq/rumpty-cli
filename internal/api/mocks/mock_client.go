@@ -770,6 +770,21 @@ func (mr *MockClientAPIMockRecorder) ListAssetBuckets(ctx, workspace any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAssetBuckets", reflect.TypeOf((*MockClientAPI)(nil).ListAssetBuckets), ctx, workspace)
 }
 
+// ListAuditLogs mocks base method.
+func (m *MockClientAPI) ListAuditLogs(ctx context.Context, q *api.AuditLogQuery) ([]api.AuditLogEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAuditLogs", ctx, q)
+	ret0, _ := ret[0].([]api.AuditLogEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAuditLogs indicates an expected call of ListAuditLogs.
+func (mr *MockClientAPIMockRecorder) ListAuditLogs(ctx, q any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAuditLogs", reflect.TypeOf((*MockClientAPI)(nil).ListAuditLogs), ctx, q)
+}
+
 // ListBucketObjects mocks base method.
 func (m *MockClientAPI) ListBucketObjects(ctx context.Context, workspace, bucketUID string) ([]api.AssetObject, error) {
 	m.ctrl.T.Helper()
