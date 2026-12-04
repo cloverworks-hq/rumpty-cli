@@ -545,6 +545,36 @@ func (mr *MockClientAPIMockRecorder) GetCluster(ctx, workspace, uid any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCluster", reflect.TypeOf((*MockClientAPI)(nil).GetCluster), ctx, workspace, uid)
 }
 
+// GetDatabase mocks base method.
+func (m *MockClientAPI) GetDatabase(ctx context.Context, workspace, dbUID string) (api.Database, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDatabase", ctx, workspace, dbUID)
+	ret0, _ := ret[0].(api.Database)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDatabase indicates an expected call of GetDatabase.
+func (mr *MockClientAPIMockRecorder) GetDatabase(ctx, workspace, dbUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDatabase", reflect.TypeOf((*MockClientAPI)(nil).GetDatabase), ctx, workspace, dbUID)
+}
+
+// GetDatabaseCredentials mocks base method.
+func (m *MockClientAPI) GetDatabaseCredentials(ctx context.Context, workspace, dbUID string) (api.DatabaseCredentials, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDatabaseCredentials", ctx, workspace, dbUID)
+	ret0, _ := ret[0].(api.DatabaseCredentials)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDatabaseCredentials indicates an expected call of GetDatabaseCredentials.
+func (mr *MockClientAPIMockRecorder) GetDatabaseCredentials(ctx, workspace, dbUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDatabaseCredentials", reflect.TypeOf((*MockClientAPI)(nil).GetDatabaseCredentials), ctx, workspace, dbUID)
+}
+
 // GetDeployment mocks base method.
 func (m *MockClientAPI) GetDeployment(ctx context.Context, workspace, uid string) (api.Deployment, error) {
 	m.ctrl.T.Helper()
@@ -1349,6 +1379,21 @@ func (m *MockClientAPI) RollbackDeployment(ctx context.Context, workspace, deplo
 func (mr *MockClientAPIMockRecorder) RollbackDeployment(ctx, workspace, deploymentUID, runUID, idempotency any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RollbackDeployment", reflect.TypeOf((*MockClientAPI)(nil).RollbackDeployment), ctx, workspace, deploymentUID, runUID, idempotency)
+}
+
+// RotateDatabasePassword mocks base method.
+func (m *MockClientAPI) RotateDatabasePassword(ctx context.Context, workspace, dbUID, idempotency string) (api.DatabaseOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RotateDatabasePassword", ctx, workspace, dbUID, idempotency)
+	ret0, _ := ret[0].(api.DatabaseOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RotateDatabasePassword indicates an expected call of RotateDatabasePassword.
+func (mr *MockClientAPIMockRecorder) RotateDatabasePassword(ctx, workspace, dbUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RotateDatabasePassword", reflect.TypeOf((*MockClientAPI)(nil).RotateDatabasePassword), ctx, workspace, dbUID, idempotency)
 }
 
 // SetDeploymentEnvVar mocks base method.
