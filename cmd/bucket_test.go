@@ -49,7 +49,7 @@ func expectBuckets(m *mocks.MockClientAPIMockRecorder) {
 func TestBucketLs_printsBuckets(t *testing.T) {
 	out, err := runBucket(t, expectBuckets, "ls", "--ws", "ws-1")
 	require.NoError(t, err)
-	for _, want := range []string{"NAME", "STATUS", "dev-assets", "ready", "public", "50.0MiB"} {
+	for _, want := range []string{"NAME", "STATUS", "dev-assets", "ready", "public", "50.0 MiB"} {
 		assert.Contains(t, out, want)
 	}
 }

@@ -35,34 +35,12 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 			term.Bold(w, buckets[i].Slug),
 			term.StatusBadge(w, (buckets[i].Status)),
 			buckets[i].Visibility,
-			formatBytes(buckets[i].StorageUsedBytes),
+			term.Bytes(buckets[i].StorageUsedBytes),
 		)
 	}
 	if err := table.Render(); err != nil {
 		return err
 	}
-
-	summary := []string{plural(len(buckets), "bucket", "buckets")}
-	term.Summary(w, summary...)
+	term.Summary(w, term.Plural(len(buckets), "bucket", "buckets"))
 	return nil
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return fmt.Sprintf("%d %s", n, one)
-	}
-	return fmt.Sprintf("%d %s", n, many)
-}
-
-func formatBytes(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%dB", n)
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f%ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }

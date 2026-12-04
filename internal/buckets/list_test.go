@@ -43,8 +43,8 @@ func TestList_printsBuckets(t *testing.T) {
 	s := out.String()
 	for _, want := range []string{
 		"NAME", "STATUS", "VISIBILITY", "USED",
-		"dev-assets", "ready", "public", "50.0MiB",
-		"backups", "provisioning", "private", "0B",
+		"dev-assets", "ready", "public", "50.0 MiB",
+		"backups", "provisioning", "private", "0 B",
 	} {
 		assert.Contains(t, s, want)
 	}
