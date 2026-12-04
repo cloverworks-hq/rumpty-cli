@@ -63,3 +63,119 @@ func (c *Client) ListInvoices(ctx context.Context) ([]Invoice, error) {
 	}
 	return data, nil
 }
+
+// Wallet is the account's prepaid balance. The balance is held in USD;
+// DisplayBalanceMinor is the same amount in DisplayCurrency, for display only.
+type Wallet struct {
+	BalanceCents        int     `json:"balance_cents"`
+	Currency            string  `json:"currency"`
+	DisplayCurrency     string  `json:"display_currency"`
+	ExchangeRate        float64 `json:"exchange_rate"`
+	DisplayBalanceMinor int     `json:"display_balance_minor"`
+	PaymentsSandbox     bool    `json:"payments_sandbox,omitempty"`
+}
+
+// BillingCycle is the period a billing summary covers.
+type BillingCycle struct {
+	Mode     string `json:"mode"`
+	StartsAt string `json:"starts_at"`
+	EndsAt   string `json:"ends_at"`
+}
+
+// BillingResourceShare is one resource's share of a breakdown group.
+type BillingResourceShare struct {
+	ResourceUID   string  `json:"resource_uid"`
+	ResourceName  string  `json:"resource_name"`
+	PlanSlug      string  `json:"plan_slug"`
+	Quantity      float64 `json:"quantity"`
+	AmountMicros  int64   `json:"amount_micros"`
+	StillActive   bool    `json:"still_active"`
+	LastPeriodEnd string  `json:"last_period_end"`
+}
+
+// BillingBreakdown groups this cycle's charges by resource type, metric and unit.
+type BillingBreakdown struct {
+	ResourceType     string                 `json:"resource_type"`
+	Metric           string                 `json:"metric"`
+	Unit             string                 `json:"unit"`
+	Currency         string                 `json:"currency"`
+	Quantity         float64                `json:"quantity"`
+	AmountMicros     int64                  `json:"amount_micros"`
+	AmountCents      int64                  `json:"amount_cents"`
+	UsageRecordCount int                    `json:"usage_record_count"`
+	ResourceCount    int                    `json:"resource_count"`
+	Resources        []BillingResourceShare `json:"resources,omitempty"`
+}
+
+// FreeAllowance is the usage of one free tier.
+type FreeAllowance struct {
+	ResourceType string `json:"resource_type"`
+	PlanSlug     string `json:"plan_slug"`
+	PlanName     string `json:"plan_name"`
+	Included     int64  `json:"included"`
+	Used         int64  `json:"used"`
+	Remaining    int64  `json:"remaining"`
+}
+
+// BillableResource is one resource that is billable right now.
+type BillableResource struct {
+	ResourceUID        string  `json:"resource_uid"`
+	ResourceName       string  `json:"resource_name"`
+	Status             string  `json:"status"`
+	BillingStartedAt   string  `json:"billing_started_at"`
+	HourlyAmountMicros int64   `json:"hourly_amount_micros"`
+	MonthlyAmountCents int64   `json:"monthly_amount_cents"`
+	FreeAllowance      bool    `json:"free_allowance"`
+	CycleRuntimeHours  float64 `json:"cycle_runtime_hours"`
+	CycleAmountMicros  int64   `json:"cycle_amount_micros"`
+	StorageBytes       int64   `json:"storage_bytes,omitempty"`
+}
+
+// CurrentResources groups the resources billable right now by type and plan.
+type CurrentResources struct {
+	ResourceType       string             `json:"resource_type"`
+	PlanSlug           string             `json:"plan_slug"`
+	PlanName           string             `json:"plan_name"`
+	Currency           string             `json:"currency"`
+	ResourceCount      int                `json:"resource_count"`
+	HourlyAmountMicros int64              `json:"hourly_amount_micros"`
+	MonthlyAmountCents int64              `json:"monthly_amount_cents"`
+	CycleRuntimeHours  float64            `json:"cycle_runtime_hours"`
+	Resources          []BillableResource `json:"resources"`
+}
+
+// BillingSummary is the account's usage and charges for the current billing
+// cycle, across every workspace it owns. Amounts in micros are millionths of
+// Currency (USD).
+type BillingSummary struct {
+	Currency                  string             `json:"currency"`
+	DisplayCurrency           string             `json:"display_currency"`
+	ExchangeRate              float64            `json:"exchange_rate"`
+	CurrentCycle              BillingCycle       `json:"current_cycle"`
+	TotalAmountMicros         int64              `json:"total_amount_micros"`
+	TotalAmountCents          int64              `json:"total_amount_cents"`
+	CurrentHourlyAmountMicros int64              `json:"current_hourly_amount_micros"`
+	CurrentMonthlyAmountCents int64              `json:"current_monthly_amount_cents"`
+	CurrentResourceCount      int                `json:"current_resource_count"`
+	UsageQuantity             float64            `json:"usage_quantity"`
+	UsageRecordCount          int                `json:"usage_record_count"`
+	ResourceCount             int                `json:"resource_count"`
+	Breakdown                 []BillingBreakdown `json:"breakdown"`
+	FreeAllowances            []FreeAllowance    `json:"free_allowances"`
+	CurrentResources          []CurrentResources `json:"current_resources"`
+}
+
+// GetWallet returns the account's wallet balance.
+func (c *Client) GetWallet(ctx context.Context) (Wallet, error) {
+	var data Wallet
+	err := c.get(ctx, "/v1/wallet", &data)
+	return data, err
+}
+
+// GetBillingSummary returns the account's usage and charges for the current
+// billing cycle.
+func (c *Client) GetBillingSummary(ctx context.Context) (BillingSummary, error) {
+	var data BillingSummary
+	err := c.get(ctx, "/v1/billing/summary", &data)
+	return data, err
+}

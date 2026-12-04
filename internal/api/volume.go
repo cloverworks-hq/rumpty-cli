@@ -8,16 +8,34 @@ import (
 
 // Volume is a block-storage volume in a workspace.
 type Volume struct {
-	UID        string `json:"uid"`
-	Name       string `json:"name"`
-	Slug       string `json:"slug"`
-	Status     string `json:"status"`
-	ZoneSlug   string `json:"zone_slug"`
-	SizeGiB    int    `json:"size_gib"`
-	Filesystem string `json:"filesystem"`
-	Formatted  bool   `json:"formatted"`
-	VmUID      string `json:"vm_uid,omitempty"`
-	VmName     string `json:"vm_name,omitempty"`
+	UID         string       `json:"uid"`
+	Name        string       `json:"name"`
+	Slug        string       `json:"slug"`
+	Description string       `json:"description,omitempty"`
+	Status      string       `json:"status"`
+	ZoneSlug    string       `json:"zone_slug"`
+	SizeGiB     int          `json:"size_gib"`
+	Filesystem  string       `json:"filesystem"`
+	Formatted   bool         `json:"formatted"`
+	VmUID       string       `json:"vm_uid,omitempty"`
+	VmName      string       `json:"vm_name,omitempty"`
+	DeviceName  string       `json:"device_name,omitempty"`
+	MountPath   string       `json:"mount_path,omitempty"`
+	Usage       *VolumeUsage `json:"usage,omitempty"`
+	CreatedAt   string       `json:"created_at,omitempty"`
+	AttachedAt  string       `json:"attached_at,omitempty"`
+	DetachedAt  string       `json:"detached_at,omitempty"`
+	LastFailure string       `json:"last_failure,omitempty"`
+}
+
+// VolumeUsage is the last disk usage sample reported from inside the VM.
+type VolumeUsage struct {
+	TotalBytes     int64   `json:"total_bytes"`
+	UsedBytes      int64   `json:"used_bytes"`
+	AvailableBytes int64   `json:"available_bytes"`
+	UsedPercent    float64 `json:"used_percent"`
+	SampledAt      string  `json:"sampled_at"`
+	Stale          bool    `json:"stale"`
 }
 
 // CreateVolumeRequest is the body for creating a volume.
@@ -45,6 +63,13 @@ func (c *Client) ListVolumes(ctx context.Context, workspace string) ([]Volume, e
 		return []Volume{}, nil
 	}
 	return data, nil
+}
+
+// GetVolume returns one volume, including its disk usage once reported.
+func (c *Client) GetVolume(ctx context.Context, workspace, uid string) (Volume, error) {
+	var data Volume
+	err := c.getWithOptions(ctx, "/v1/volumes/"+url.PathEscape(uid), &data, workspaceRequestOptions(workspace, ""))
+	return data, err
 }
 
 // CreateVolume queues creation of a volume. It returns the operation to wait

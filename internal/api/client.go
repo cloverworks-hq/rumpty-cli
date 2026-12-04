@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"runtime"
 	"strings"
@@ -21,8 +22,26 @@ type Client struct {
 	err error
 }
 
+// sharedTransport is used by every Client, so a command that builds several
+// clients reuses open connections instead of paying a new TCP and TLS
+// handshake for each one. Its settings match resty's defaults.
+var sharedTransport = &http.Transport{
+	Proxy: http.ProxyFromEnvironment,
+	DialContext: (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}).DialContext,
+	ForceAttemptHTTP2:     true,
+	MaxIdleConns:          100,
+	IdleConnTimeout:       90 * time.Second,
+	TLSHandshakeTimeout:   10 * time.Second,
+	ExpectContinueTimeout: 1 * time.Second,
+	MaxIdleConnsPerHost:   runtime.GOMAXPROCS(0) + 1,
+}
+
 func NewClient(baseURL, token string) *Client {
 	r := resty.New().
+		SetTransport(sharedTransport).
 		SetBaseURL(strings.TrimRight(baseURL, "/")).
 		SetTimeout(30*time.Second).
 		SetHeader("Content-Type", "application/json").

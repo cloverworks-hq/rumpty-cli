@@ -515,6 +515,21 @@ func (mr *MockClientAPIMockRecorder) ExposeVMApp(ctx, workspace, vmUID, req, ide
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExposeVMApp", reflect.TypeOf((*MockClientAPI)(nil).ExposeVMApp), ctx, workspace, vmUID, req, idempotency)
 }
 
+// GetBillingSummary mocks base method.
+func (m *MockClientAPI) GetBillingSummary(ctx context.Context) (api.BillingSummary, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetBillingSummary", ctx)
+	ret0, _ := ret[0].(api.BillingSummary)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetBillingSummary indicates an expected call of GetBillingSummary.
+func (mr *MockClientAPIMockRecorder) GetBillingSummary(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetBillingSummary", reflect.TypeOf((*MockClientAPI)(nil).GetBillingSummary), ctx)
+}
+
 // GetCluster mocks base method.
 func (m *MockClientAPI) GetCluster(ctx context.Context, workspace, uid string) (api.Cluster, error) {
 	m.ctrl.T.Helper()
@@ -528,6 +543,36 @@ func (m *MockClientAPI) GetCluster(ctx context.Context, workspace, uid string) (
 func (mr *MockClientAPIMockRecorder) GetCluster(ctx, workspace, uid any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetCluster", reflect.TypeOf((*MockClientAPI)(nil).GetCluster), ctx, workspace, uid)
+}
+
+// GetDeployment mocks base method.
+func (m *MockClientAPI) GetDeployment(ctx context.Context, workspace, uid string) (api.Deployment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeployment", ctx, workspace, uid)
+	ret0, _ := ret[0].(api.Deployment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeployment indicates an expected call of GetDeployment.
+func (mr *MockClientAPIMockRecorder) GetDeployment(ctx, workspace, uid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeployment", reflect.TypeOf((*MockClientAPI)(nil).GetDeployment), ctx, workspace, uid)
+}
+
+// GetDeploymentActivity mocks base method.
+func (m *MockClientAPI) GetDeploymentActivity(ctx context.Context, workspace, deploymentUID string, days int) ([]api.DeploymentActivityDay, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeploymentActivity", ctx, workspace, deploymentUID, days)
+	ret0, _ := ret[0].([]api.DeploymentActivityDay)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeploymentActivity indicates an expected call of GetDeploymentActivity.
+func (mr *MockClientAPIMockRecorder) GetDeploymentActivity(ctx, workspace, deploymentUID, days any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeploymentActivity", reflect.TypeOf((*MockClientAPI)(nil).GetDeploymentActivity), ctx, workspace, deploymentUID, days)
 }
 
 // GetDeploymentRun mocks base method.
@@ -648,6 +693,36 @@ func (m *MockClientAPI) GetVMCurrentMetrics(ctx context.Context, workspace, vmUI
 func (mr *MockClientAPIMockRecorder) GetVMCurrentMetrics(ctx, workspace, vmUID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetVMCurrentMetrics", reflect.TypeOf((*MockClientAPI)(nil).GetVMCurrentMetrics), ctx, workspace, vmUID)
+}
+
+// GetVolume mocks base method.
+func (m *MockClientAPI) GetVolume(ctx context.Context, workspace, uid string) (api.Volume, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetVolume", ctx, workspace, uid)
+	ret0, _ := ret[0].(api.Volume)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetVolume indicates an expected call of GetVolume.
+func (mr *MockClientAPIMockRecorder) GetVolume(ctx, workspace, uid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetVolume", reflect.TypeOf((*MockClientAPI)(nil).GetVolume), ctx, workspace, uid)
+}
+
+// GetWallet mocks base method.
+func (m *MockClientAPI) GetWallet(ctx context.Context) (api.Wallet, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWallet", ctx)
+	ret0, _ := ret[0].(api.Wallet)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetWallet indicates an expected call of GetWallet.
+func (mr *MockClientAPIMockRecorder) GetWallet(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWallet", reflect.TypeOf((*MockClientAPI)(nil).GetWallet), ctx)
 }
 
 // InviteWorkspaceMember mocks base method.
@@ -918,6 +993,21 @@ func (m *MockClientAPI) ListPlans(ctx context.Context) ([]api.Plan, error) {
 func (mr *MockClientAPIMockRecorder) ListPlans(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPlans", reflect.TypeOf((*MockClientAPI)(nil).ListPlans), ctx)
+}
+
+// ListRecentDeploymentRuns mocks base method.
+func (m *MockClientAPI) ListRecentDeploymentRuns(ctx context.Context, workspace, deploymentUID string, limit int) ([]api.DeploymentRun, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListRecentDeploymentRuns", ctx, workspace, deploymentUID, limit)
+	ret0, _ := ret[0].([]api.DeploymentRun)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListRecentDeploymentRuns indicates an expected call of ListRecentDeploymentRuns.
+func (mr *MockClientAPIMockRecorder) ListRecentDeploymentRuns(ctx, workspace, deploymentUID, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentDeploymentRuns", reflect.TypeOf((*MockClientAPI)(nil).ListRecentDeploymentRuns), ctx, workspace, deploymentUID, limit)
 }
 
 // ListSSHKeys mocks base method.

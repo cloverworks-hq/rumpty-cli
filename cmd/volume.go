@@ -15,8 +15,10 @@ func newVolumeCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "volume",
 		Short: "Manage volumes",
-		Long:  "Create and delete block-storage volumes. Attach them to a VM with `rumpty volume attach`.",
-		Example: `  rumpty volume create data --size 20
+		Long:  "List, show, create and delete block-storage volumes. Attach them to a VM with `rumpty volume attach`.",
+		Example: `  rumpty volume ls
+  rumpty volume get data
+  rumpty volume create data --size 20
   rumpty volume rm data`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -26,10 +28,58 @@ func newVolumeCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newVolumeLsCmd(rt))
+	cmd.AddCommand(newVolumeGetCmd(rt))
 	cmd.AddCommand(newVolumeCreateCmd(rt))
 	cmd.AddCommand(newVolumeRmCmd(rt))
 	cmd.AddCommand(newVolumeAttachCmd(rt))
 	cmd.AddCommand(newVolumeDetachCmd(rt))
+	return cmd
+}
+
+func newVolumeLsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "ls",
+		Short: "List the workspace's volumes",
+		Example: `  rumpty volume ls --ws prod-team
+  rumpty volume ls --ws prod-team -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return volume.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newVolumeGetCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "get <name|uid>",
+		Short: "Show a volume's details",
+		Example: `  rumpty volume get data
+  rumpty volume get data -o json`,
+		Args: exactArgs(1, "missing volume name"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return volume.Get(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 

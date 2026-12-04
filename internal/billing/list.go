@@ -59,7 +59,7 @@ func issued(inv *api.Invoice) string {
 }
 
 func formatMoney(inv *api.Invoice) string {
-	return fmt.Sprintf("%s %.2f", inv.Currency, float64(inv.TotalGrossMinor)/100)
+	return term.Amount(inv.Currency, float64(inv.TotalGrossMinor)/100)
 }
 
 func shortDate(raw string) string {

@@ -29,6 +29,7 @@ type Config struct {
 	Verbose   bool
 
 	savedLoginURL string
+	keychainErr   error
 }
 
 // LogLevelValue returns the effective log level from --verbose, --log-level, or $RUMPTY_LOG_LEVEL.
@@ -43,7 +44,7 @@ func (c *Config) LogLevelValue() string {
 }
 
 func (c *Config) Resolve() {
-	creds, _ := credentials.Load()
+	creds, loadErr := credentials.Load()
 
 	if strings.TrimSpace(c.APIURL) == "" {
 		c.APIURL = envOr(EnvAPIURL, creds.APIURL)
@@ -61,6 +62,9 @@ func (c *Config) Resolve() {
 		} else {
 			c.savedLoginURL = saved
 		}
+	}
+	if errors.Is(loadErr, credentials.ErrKeychainRead) && SameAPIURL(c.APIURL, SavedAPIURL(creds)) {
+		c.keychainErr = loadErr
 	}
 	if strings.TrimSpace(c.Workspace) == "" {
 		c.Workspace = strings.TrimSpace(os.Getenv(EnvWorkspace))
@@ -99,7 +103,17 @@ func (c *Config) missingToken() string {
 	return "rumpty login or $" + EnvToken
 }
 
+func (c *Config) keychainReadError() error {
+	if c.keychainErr == nil || strings.TrimSpace(c.Token) != "" {
+		return nil
+	}
+	return fmt.Errorf("%w; run rumpty login", c.keychainErr)
+}
+
 func (c *Config) ValidateForAuth() error {
+	if err := c.keychainReadError(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(c.Token) == "" {
 		return fmt.Errorf("missing %s", c.missingToken())
 	}
@@ -107,6 +121,9 @@ func (c *Config) ValidateForAuth() error {
 }
 
 func (c *Config) ValidateForSSH() error {
+	if err := c.keychainReadError(); err != nil {
+		return err
+	}
 	var missing []string
 	if strings.TrimSpace(c.Token) == "" {
 		missing = append(missing, c.missingToken())

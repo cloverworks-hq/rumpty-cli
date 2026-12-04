@@ -106,17 +106,17 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `load-balancer` (alias `lb`) | Put several VMs behind one HTTPS address: `ls`, `get`, `create`, `update`, `delete`, `add-target`, `remove-target` |
 | `workspaces` | List workspaces you can access |
 | `mcp` | Show how to connect Cursor, Claude Code, VS Code and other AI clients to Rumpty MCP; `mcp install <client>` writes the config for you |
-| `billing invoices` | List your invoices |
+| `billing` | Show your wallet balance and this cycle's usage (supports `-o json`); `billing invoices` lists your invoices |
 | `ws members` | List a workspace's members and their roles; `-o json` for JSON |
 | `ws invitations` | List or revoke pending workspace invitations |
 | `db rm` | Delete a managed database (asks for confirmation) |
 | `ssh-key` | List, add or remove SSH public keys. Use `ssh-key ls` to find key UIDs for `vm create`. |
 | `api-key` | Create, list and revoke API keys |
-| `bucket` | Manage buckets, objects and access keys: `ls`, `objects`, `cp`, `rm-object`, `keys` |
-| `firewall` | Manage firewall policies, their rules and attachments |
-| `volume` | Create, delete, attach and detach volumes |
+| `bucket objects` | Manage buckets, objects and access keys: `ls`, `objects`, `cp`, `rm-object`, `keys`|
+| `firewall` | List (`ls`) policies and view (`get`) one with its rules and attachments; both support `-o json`. Also create and delete policies, and manage their rules and attachments |
+| `volume` | List (`ls`) volumes with what each is attached to; view (`get`) one volume's details and disk usage; both support `-o json`. Also create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
-| `deploy` | List deployments (`ls`) and their runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
+| `deploy` | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
 | `completion` | Generate shell autocompletion script |
 | `version` | Show the CLI version; `--check` looks for a newer release; `-o json` for scripts |
 

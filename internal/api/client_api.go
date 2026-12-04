@@ -36,7 +36,10 @@ type ClientAPI interface {
 	RemoveLoadBalancerTarget(ctx context.Context, workspace, uid, vmUID, idempotency string) (LoadBalancerOperationResult, error)
 	GetOperation(ctx context.Context, workspace, operationID string) (Operation, error)
 	ListDeployments(ctx context.Context, workspace string) ([]Deployment, error)
+	GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error)
 	ListDeploymentRuns(ctx context.Context, workspace, deploymentUID string) ([]DeploymentRun, error)
+	ListRecentDeploymentRuns(ctx context.Context, workspace, deploymentUID string, limit int) ([]DeploymentRun, error)
+	GetDeploymentActivity(ctx context.Context, workspace, deploymentUID string, days int) ([]DeploymentActivityDay, error)
 	ListDeploymentRunLogs(ctx context.Context, workspace, deploymentUID, runUID string) ([]DeploymentLogLine, error)
 	GetDeploymentRun(ctx context.Context, workspace, deploymentUID, runUID string) (DeploymentRun, error)
 	StreamDeploymentRunLogs(ctx context.Context, workspace, deploymentUID, runUID string, onLine func(DeploymentLogLine)) error
@@ -60,6 +63,8 @@ type ClientAPI interface {
 	PollDeviceToken(ctx context.Context, deviceCode string) (DeviceAuthPollResponse, error)
 	IssueSSHCert(ctx context.Context, workspace string, req CertRequest) (CertResponse, error)
 	ListInvoices(ctx context.Context) ([]Invoice, error)
+	GetWallet(ctx context.Context) (Wallet, error)
+	GetBillingSummary(ctx context.Context) (BillingSummary, error)
 	AddSSHKey(ctx context.Context, workspace string, req AddSSHKeyRequest) (SSHKey, error)
 	ListSSHKeys(ctx context.Context, workspace string) ([]SSHKey, error)
 	DeleteSSHKey(ctx context.Context, workspace, uid string) error
@@ -80,6 +85,7 @@ type ClientAPI interface {
 	AttachFirewallPolicy(ctx context.Context, workspace, policyUID string, req FirewallAttachRequest) (FirewallAttachResult, error)
 	DetachFirewallPolicy(ctx context.Context, workspace, policyUID, attachmentUID string) error
 	ListVolumes(ctx context.Context, workspace string) ([]Volume, error)
+	GetVolume(ctx context.Context, workspace, uid string) (Volume, error)
 	CreateVolume(ctx context.Context, workspace string, req CreateVolumeRequest) (VolumeOperationResult, error)
 	DeleteVolume(ctx context.Context, workspace, uid string) (VolumeOperationResult, error)
 	ListWorkspaceMembers(ctx context.Context, workspaceUID, workspaceSlug string) ([]WorkspaceMember, error)

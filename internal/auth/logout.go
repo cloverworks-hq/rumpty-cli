@@ -20,7 +20,7 @@ import (
 // ends the server session, and deletes every locally stored secret.
 func Logout(ctx context.Context, rt *app.Runtime) error {
 	client, _, err := savedSessionClient(rt)
-	if err != nil {
+	if err != nil && !errors.Is(err, credentials.ErrKeychainRead) {
 		return err
 	}
 	notRevoked, err := stopSync(ctx, rt, client)
@@ -85,7 +85,7 @@ func LogoutAll(ctx context.Context, rt *app.Runtime) error {
 
 func savedSessionClient(rt *app.Runtime) (api.ClientAPI, string, error) {
 	creds, err := credentials.Load()
-	if err != nil {
+	if err != nil && !errors.Is(err, credentials.ErrKeychainRead) {
 		return nil, "", err
 	}
 	token := strings.TrimSpace(creds.Token)
@@ -95,7 +95,7 @@ func savedSessionClient(rt *app.Runtime) (api.ClientAPI, string, error) {
 		apiURL = rt.Config.APIURL
 	}
 	if token == "" {
-		return nil, "", nil
+		return nil, "", err
 	}
 	return rt.APIWithToken(apiURL, token), token, nil
 }

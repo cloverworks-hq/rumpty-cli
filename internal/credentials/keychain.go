@@ -2,6 +2,7 @@ package credentials
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -46,8 +47,15 @@ func StoreSecret(account, secret string) bool {
 
 // LoadSecret reads a secret saved with StoreSecret.
 func LoadSecret(account string) (string, bool) {
+	secret, err := readSecret(account)
+	return secret, err == nil
+}
+
+var errKeychainOff = errors.New("keychain not in use")
+
+func readSecret(account string) (string, error) {
 	if !keychainOn() {
-		return "", false
+		return "", errKeychainOff
 	}
 	var secret string
 	err := withTimeout(func() error {
@@ -55,7 +63,20 @@ func LoadSecret(account string) (string, bool) {
 		secret, err = keyring.Get(keychainService, account)
 		return err
 	})
-	return secret, err == nil
+	return secret, err
+}
+
+// ErrKeychainRead means a saved login's token could not be read from the
+// keychain, as opposed to there being no saved login.
+var ErrKeychainRead = errors.New("could not read your saved login from the keychain")
+
+// keychainReadErr turns an error from readSecret into one wrapping
+// ErrKeychainRead, or nil when the keychain simply holds no saved login.
+func keychainReadErr(err error) error {
+	if err == nil || errors.Is(err, keyring.ErrNotFound) || errors.Is(err, errKeychainOff) {
+		return nil
+	}
+	return fmt.Errorf("%w: %w", ErrKeychainRead, err)
 }
 
 // DeleteSecret removes a secret saved with StoreSecret, if present.

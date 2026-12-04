@@ -52,6 +52,7 @@ func fakeGitHub(t *testing.T, tag string, delay time.Duration) *atomic.Int32 {
 	prev := update.LatestReleaseURL
 	update.LatestReleaseURL = srv.URL
 	t.Cleanup(func() { update.LatestReleaseURL = prev })
+	t.Cleanup(update.WaitForCheck)
 	return &hits
 }
 
@@ -164,11 +165,26 @@ func TestStart_slowGitHubIsBoundedAndRecorded(t *testing.T) {
 	var out bytes.Buffer
 	begin := time.Now()
 	update.Start(context.Background(), "0.0.12", &out, "test")()
-	assert.Less(t, time.Since(begin), 3*time.Second)
+	assert.Less(t, time.Since(begin), time.Second)
 	assert.Empty(t, out.String())
 
 	update.Start(context.Background(), "0.0.12", &out, "test")()
 	assert.Equal(t, int32(1), hits.Load())
+}
+
+func TestStart_slowGitHubUsesPreviousResultWithoutWaiting(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "rumpty"), 0o700))
+	stale := `{"checked_at":"2020-01-01T00:00:00Z","latest":"v0.1.0"}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "rumpty", "update-check.json"), []byte(stale), 0o600))
+	fakeGitHub(t, "v0.2.0", 3*time.Second)
+
+	var out bytes.Buffer
+	begin := time.Now()
+	update.Start(context.Background(), "0.0.12", &out, "test")()
+	assert.Less(t, time.Since(begin), time.Second)
+	assert.Contains(t, out.String(), "0.0.12 → 0.1.0")
 }
 
 func TestComparable(t *testing.T) {

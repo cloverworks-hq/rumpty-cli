@@ -94,17 +94,22 @@ func Runs(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFo
 		fmt.Fprintf(out, "%s has no deploys yet.\n", deployment.Slug)
 		return nil
 	}
+	if err := renderRuns(out, runs); err != nil {
+		return err
+	}
+	fmt.Fprintln(rt.ErrOut(), term.Muted(rt.ErrOut(), "Show a run's log with: rumpty deploy logs "+deployment.Slug+" --run <RUN>"))
+	return nil
+}
+
+// renderRuns prints runs as a table, in the order given.
+func renderRuns(out io.Writer, runs []api.DeploymentRun) error {
 	table := term.NewTable(out, "RUN", "STATUS", "TRIGGER", "STARTED", "COMMIT")
 	for i := range runs {
 		r := &runs[i]
 		table.Row(term.Bold(out, shortID(r.UID)), term.StatusBadge(out, r.Status), strings.ReplaceAll(r.Trigger, "_", " "),
 			formatTime(r.CreatedAt, "2006-01-02 15:04"), truncate(firstLine(r.CommitMessage), 50))
 	}
-	if err := table.Render(); err != nil {
-		return err
-	}
-	fmt.Fprintln(rt.ErrOut(), term.Muted(rt.ErrOut(), "Show a run's log with: rumpty deploy logs "+deployment.Slug+" --run <RUN>"))
-	return nil
+	return table.Render()
 }
 
 func truncate(s string, n int) string {

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/credentials"
@@ -20,10 +21,13 @@ const (
 	EnvDisable    = "RUMPTY_NO_UPDATE_NOTIFIER"
 	checkInterval = 24 * time.Hour
 	fetchTimeout  = 2 * time.Second
-	waitTimeout   = fetchTimeout + 500*time.Millisecond
+	exitWait      = 200 * time.Millisecond
 	stateFileName = "update-check.json"
 	installHint   = "curl -fsSL https://get.rumptycloud.com | sh"
 )
+
+// checking tracks background checks so tests can wait for them.
+var checking sync.WaitGroup
 
 var LatestReleaseURL = "https://api.github.com/repos/cloverworks-hq/rumpty-cli/releases/latest"
 
@@ -33,9 +37,11 @@ type state struct {
 }
 
 // Start checks for a newer release at most once a day and returns a function
-// that prints a one-line notice to w after that check finds one. The check runs in the
-// background; the returned function waits for it for at most waitTimeout, long
-// enough for a timed-out check to be recorded so it is not retried every run.
+// that prints a one-line notice to w on that day's run when a newer release is
+// known. The check runs in the background and is recorded as soon as it starts,
+// so it is not retried every run. The returned function waits for it for at
+// most exitWait; if it has not finished by then, the notice uses the release
+// found by the previous check, and this one's result is used tomorrow.
 func Start(ctx context.Context, current string, w io.Writer, userAgent string) func() {
 	if _, ok := parse(current); !ok {
 		return func() {}
@@ -48,23 +54,30 @@ func Start(ctx context.Context, current string, w io.Writer, userAgent string) f
 	if time.Since(saved.CheckedAt) < checkInterval {
 		return func() {}
 	}
+	checked := state{CheckedAt: time.Now().UTC(), Latest: saved.Latest}
+	_ = save(path, checked)
 
 	done := make(chan string, 1)
+	checking.Add(1)
 	go func() {
+		defer checking.Done()
 		latest := fetchLatest(ctx, userAgent)
-		next := state{CheckedAt: time.Now().UTC(), Latest: saved.Latest}
 		if latest != "" {
-			next.Latest = latest
+			checked.Latest = latest
+			_ = save(path, checked)
 		}
-		_ = save(path, next)
-		done <- next.Latest
+		done <- latest
 	}()
 	return func() {
+		latest := saved.Latest
 		select {
-		case latest := <-done:
-			notify(w, current, latest)
-		case <-time.After(waitTimeout):
+		case fresh := <-done:
+			if fresh != "" {
+				latest = fresh
+			}
+		case <-time.After(exitWait):
 		}
+		notify(w, current, latest)
 	}
 }
 

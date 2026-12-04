@@ -32,7 +32,30 @@ func newDeployCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newDeployLsCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt))
+	cmd.AddCommand(newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt))
+	return cmd
+}
+
+func newDeployGetCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "get <name>",
+		Short: "Show a deployment's details and recent runs",
+		Example: `  rumpty deploy get my-app
+  rumpty deploy get my-app -o json`,
+		Args: exactArgs(1, "missing deployment name"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			format, err := term.ParseOutputFormat(output)
+			if err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.Get(cmd.Context(), rt, args[0], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
