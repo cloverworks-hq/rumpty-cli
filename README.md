@@ -110,6 +110,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `billing` | Show your wallet balance and this cycle's usage (supports `-o json`); `billing invoices` lists your invoices |
 | `ws members` | List a workspace's members and their roles; `-o json` for JSON |
 | `ws invitations` | List or revoke pending workspace invitations |
+| `db ls` | List managed databases with engine, version, status, zone and storage (supports `-o json`) |
 | `db rm` | Delete a managed database (asks for confirmation) |
 | `ssh-key` | List, add or remove SSH public keys. Use `ssh-key ls` to find key UIDs for `vm create`. |
 | `api-key` | Create, list and revoke API keys |

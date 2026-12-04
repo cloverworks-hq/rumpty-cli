@@ -13,7 +13,9 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 		Use:   "db",
 		Short: "Manage workspace databases",
 		Long:  "List and manage managed databases in the configured Rumpty workspace.",
-		Example: `  rumpty db rm prod-db
+		Example: `  rumpty db ls
+  rumpty db ls -o json
+  rumpty db rm prod-db
   rumpty db rm prod-db --yes`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -23,7 +25,31 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newDBLsCmd(rt))
 	cmd.AddCommand(newDBDeleteCmd(rt))
+	return cmd
+}
+
+func newDBLsCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "ls",
+		Short: "List the workspace's databases",
+		Example: `  rumpty db ls --ws prod-team
+  rumpty db ls --ws prod-team -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return db.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
