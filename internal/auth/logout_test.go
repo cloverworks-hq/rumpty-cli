@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -160,6 +161,31 @@ func TestLogoutAll_failureStillListsUnrevokedSyncKeys(t *testing.T) {
 	rt, errOut := testRuntime(t, mock, &config.Config{APIURL: "https://api.example"})
 	require.ErrorContains(t, auth.LogoutAll(context.Background(), rt), "does not support")
 	assert.Contains(t, errOut.String(), "Could not revoke these sync keys")
+}
+
+func saveLoginWithUnreadableKeychain(t *testing.T) {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	restore := credentials.UseMockKeychain(nil)
+	require.NoError(t, credentials.Save(credentials.File{Token: "tok"}))
+	restore()
+	t.Cleanup(credentials.UseMockKeychain(errors.New("keychain is locked")))
+}
+
+func TestLogout_unreadableKeychainStillClears(t *testing.T) {
+	saveLoginWithUnreadableKeychain(t)
+	rt, errOut := testRuntime(t, nil, &config.Config{})
+	require.NoError(t, auth.Logout(context.Background(), rt))
+	assert.Contains(t, errOut.String(), "Logged out")
+	path, err := credentials.Path()
+	require.NoError(t, err)
+	assert.NoFileExists(t, path)
+}
+
+func TestLogoutAll_unreadableKeychainSaysWhy(t *testing.T) {
+	saveLoginWithUnreadableKeychain(t)
+	rt, _ := testRuntime(t, nil, &config.Config{})
+	require.ErrorIs(t, auth.LogoutAll(context.Background(), rt), credentials.ErrKeychainRead)
 }
 
 func TestLogoutAll_notLoggedIn(t *testing.T) {

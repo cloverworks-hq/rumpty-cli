@@ -81,6 +81,9 @@ func resolvePath(path string) string {
 	}
 }
 
+// Load reads the saved login. When the token is in the keychain and the
+// keychain can't be read, it returns the rest of the login with an error
+// wrapping ErrKeychainRead.
 func Load() (File, error) {
 	path, err := Path()
 	if err != nil {
@@ -101,15 +104,18 @@ func Load() (File, error) {
 		return File{}, fmt.Errorf("parse credentials: %w", err)
 	}
 	account := APIKeyAccount()
+	var readErr error
 	switch {
 	case creds.KeychainAccount != "":
 		// Only this directory's own item is read. A missing item, or a file
 		// copied from another directory, means not logged in.
 		if creds.KeychainAccount == account {
-			creds.Token, _ = LoadSecret(account)
+			creds.Token, err = readSecret(account)
+			readErr = keychainReadErr(err)
 		}
 	case creds.TokenInKeychain && account == apiKeyAccount:
-		creds.Token, _ = LoadSecret(apiKeyAccount)
+		creds.Token, err = readSecret(apiKeyAccount)
+		readErr = keychainReadErr(err)
 		if creds.Token != "" {
 			_ = Save(creds)
 		}
@@ -117,8 +123,12 @@ func Load() (File, error) {
 		// Written by a version that kept every directory's login in the
 		// shared "api-key" item. Move it to this directory's own item once;
 		// Save records the account, so this never runs again here.
-		token, ok := LoadSecret(apiKeyAccount)
+		token, err := readSecret(apiKeyAccount)
+		readErr = keychainReadErr(err)
+		ok := err == nil
 		switch {
+		case readErr != nil:
+			// Leave the file alone so the move is tried again next time.
 		case ok && StoreSecret(account, token):
 			creds.Token = token
 			_ = Save(creds)
@@ -137,7 +147,7 @@ func Load() (File, error) {
 	}
 	creds.TokenInKeychain = false
 	creds.KeychainAccount = ""
-	return creds, nil
+	return creds, readErr
 }
 
 // Save writes creds, keeping the token in the OS keychain when one is

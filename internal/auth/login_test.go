@@ -225,6 +225,14 @@ func TestAlreadyLoggedIn_staleToken(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestAlreadyLoggedIn_unreadableKeychainLetsLoginProceed(t *testing.T) {
+	saveLoginWithUnreadableKeychain(t)
+	rt, _ := testRuntime(t, nil, &config.Config{APIURL: config.DefaultAPIURL})
+	ok, err := auth.AlreadyLoggedIn(context.Background(), rt)
+	require.NoError(t, err)
+	assert.False(t, ok)
+}
+
 func TestAlreadyLoggedIn_savedLoginForOtherAPI(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	require.NoError(t, credentials.Save(credentials.File{APIURL: "https://api.example", Token: "stored-token"}))

@@ -73,6 +73,47 @@ func TestSave_fallsBackToFileWithoutKeychain(t *testing.T) {
 	assert.Equal(t, "file-token", creds.Token)
 }
 
+func TestLoad_reportsKeychainReadFailure(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	restore := credentials.UseMockKeychain(nil)
+	require.NoError(t, credentials.Save(credentials.File{APIURL: "https://api.example", Token: "secret-token"}))
+	restore()
+	defer credentials.UseMockKeychain(errors.New("keychain is locked"))()
+
+	creds, err := credentials.Load()
+	require.ErrorIs(t, err, credentials.ErrKeychainRead)
+	require.EqualError(t, err, "could not read your saved login from the keychain: keychain is locked")
+	assert.Empty(t, creds.Token)
+	assert.Equal(t, "https://api.example", creds.APIURL)
+}
+
+func TestLoad_unreadableSharedLoginIsKeptForLater(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	dir, err := credentials.Dir()
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	legacy := `{"api_url":"https://api.example","token_in_keychain":true}` + "\n"
+	path, err := credentials.Path()
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, []byte(legacy), 0o600))
+	defer credentials.UseMockKeychain(errors.New("keychain is locked"))()
+
+	_, err = credentials.Load()
+	require.ErrorIs(t, err, credentials.ErrKeychainRead)
+	assert.Equal(t, legacy, readCredentialsFile(t))
+}
+
+func TestLoad_missingKeychainItemIsNotAnError(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	defer credentials.UseMockKeychain(nil)()
+	require.NoError(t, credentials.Save(credentials.File{Token: "secret-token"}))
+	credentials.DeleteSecret(credentials.APIKeyAccount())
+
+	creds, err := credentials.Load()
+	require.NoError(t, err)
+	assert.Empty(t, creds.Token)
+}
+
 func TestSave_optOutKeepsTokenInFile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv(credentials.EnvNoKeychain, "1")

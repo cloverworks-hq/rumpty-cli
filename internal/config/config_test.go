@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -191,4 +192,35 @@ func TestConfig_ValidateForAuth_explainsSavedLoginForOtherAPI(t *testing.T) {
 	err := cfg.ValidateForAuth()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "saved login is for https://api.example")
+}
+
+func TestConfig_ValidateForAuth_explainsUnreadableKeychain(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(config.EnvAPIURL, "")
+	t.Setenv(config.EnvToken, "")
+	restore := credentials.UseMockKeychain(nil)
+	require.NoError(t, credentials.Save(credentials.File{Token: "saved"}))
+	restore()
+	defer credentials.UseMockKeychain(errors.New("keychain is locked"))()
+
+	cfg := config.Config{}
+	cfg.Resolve()
+	for _, err := range []error{cfg.ValidateForAuth(), cfg.ValidateForSSH()} {
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "could not read your saved login from the keychain: keychain is locked")
+		assert.Contains(t, err.Error(), "run rumpty login")
+	}
+}
+
+func TestConfig_ValidateForAuth_missingKeychainItemMeansNotLoggedIn(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(config.EnvAPIURL, "")
+	t.Setenv(config.EnvToken, "")
+	defer credentials.UseMockKeychain(nil)()
+	require.NoError(t, credentials.Save(credentials.File{Token: "saved"}))
+	credentials.DeleteSecret(credentials.APIKeyAccount())
+
+	cfg := config.Config{}
+	cfg.Resolve()
+	require.EqualError(t, cfg.ValidateForAuth(), "missing rumpty login or $"+config.EnvToken)
 }

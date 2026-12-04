@@ -140,7 +140,7 @@ func waitForEnter(in io.Reader, openBrowser chan<- struct{}) {
 
 func AlreadyLoggedIn(ctx context.Context, rt *app.Runtime) (bool, error) {
 	creds, err := credentials.Load()
-	if err != nil {
+	if err != nil && !errors.Is(err, credentials.ErrKeychainRead) {
 		return false, err
 	}
 	token := strings.TrimSpace(creds.Token)
