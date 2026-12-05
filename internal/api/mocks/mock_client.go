@@ -441,6 +441,21 @@ func (mr *MockClientAPIMockRecorder) DeleteVM(ctx, workspace, vmUID, idempotency
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteVM", reflect.TypeOf((*MockClientAPI)(nil).DeleteVM), ctx, workspace, vmUID, idempotency)
 }
 
+// DeleteVMCustomDomain mocks base method.
+func (m *MockClientAPI) DeleteVMCustomDomain(ctx context.Context, workspace, vmUID, domainUID, idempotency string) (api.VMOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteVMCustomDomain", ctx, workspace, vmUID, domainUID, idempotency)
+	ret0, _ := ret[0].(api.VMOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteVMCustomDomain indicates an expected call of DeleteVMCustomDomain.
+func (mr *MockClientAPIMockRecorder) DeleteVMCustomDomain(ctx, workspace, vmUID, domainUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteVMCustomDomain", reflect.TypeOf((*MockClientAPI)(nil).DeleteVMCustomDomain), ctx, workspace, vmUID, domainUID, idempotency)
+}
+
 // DeleteVMSnapshot mocks base method.
 func (m *MockClientAPI) DeleteVMSnapshot(ctx context.Context, workspace, vmUID, snapshotUID, idempotency string) (api.VMOperationResult, error) {
 	m.ctrl.T.Helper()
@@ -1512,4 +1527,19 @@ func (m *MockClientAPI) UpdateWorkspaceMemberRole(ctx context.Context, workspace
 func (mr *MockClientAPIMockRecorder) UpdateWorkspaceMemberRole(ctx, workspaceUID, workspaceSlug, memberUID, role any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateWorkspaceMemberRole", reflect.TypeOf((*MockClientAPI)(nil).UpdateWorkspaceMemberRole), ctx, workspaceUID, workspaceSlug, memberUID, role)
+}
+
+// VerifyVMCustomDomain mocks base method.
+func (m *MockClientAPI) VerifyVMCustomDomain(ctx context.Context, workspace, vmUID, domainUID, idempotency string) (api.VMOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "VerifyVMCustomDomain", ctx, workspace, vmUID, domainUID, idempotency)
+	ret0, _ := ret[0].(api.VMOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// VerifyVMCustomDomain indicates an expected call of VerifyVMCustomDomain.
+func (mr *MockClientAPIMockRecorder) VerifyVMCustomDomain(ctx, workspace, vmUID, domainUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "VerifyVMCustomDomain", reflect.TypeOf((*MockClientAPI)(nil).VerifyVMCustomDomain), ctx, workspace, vmUID, domainUID, idempotency)
 }

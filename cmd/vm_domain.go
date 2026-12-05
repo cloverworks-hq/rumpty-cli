@@ -19,7 +19,7 @@ func newVMDomainCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newVMDomainListCmd(rt))
+	cmd.AddCommand(newVMDomainListCmd(rt), newVMDomainVerifyCmd(rt), newVMDomainRmCmd(rt))
 	return cmd
 }
 
@@ -43,5 +43,41 @@ func newVMDomainListCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newVMDomainVerifyCmd(rt *app.Runtime) *cobra.Command {
+	return &cobra.Command{
+		Use:               "verify <vm> <domain>",
+		Short:             "Check a custom domain's DNS and put it live",
+		Long:              "Check a custom domain's DNS records. When they are right, the domain goes live on the VM; when they are not, this lists the records to add.",
+		Example:           "  rumpty vm domain verify web-1 app.example.com",
+		Args:              exactArgs(2, "need a VM name and a domain"),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.VerifyDomain(cmd.Context(), rt, args[0], args[1])
+		},
+	}
+}
+
+func newVMDomainRmCmd(rt *app.Runtime) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:               "rm <vm> <domain>",
+		Short:             "Remove a custom domain from a VM",
+		Example:           "  rumpty vm domain rm web-1 app.example.com\n  rumpty vm domain rm web-1 app.example.com --yes",
+		Args:              exactArgs(2, "need a VM name and a domain"),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.DeleteDomain(cmd.Context(), rt, args[0], args[1], yes)
+		},
+	}
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")
 	return cmd
 }
