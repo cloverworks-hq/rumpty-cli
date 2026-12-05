@@ -103,6 +103,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `expose` / `unexpose` | Add or remove a public URL for a VM service |
 | `vm` | Manage workspace VMs: `ls`, `get`, `metrics` (supports `-o json`), `create`, `start`, `stop`, `reboot`, `delete` (asks you to type the VM name; `--yes` skips), `snapshot ls`, `snapshot create` (waits until ready), `snapshot rm` (asks first; `--yes` skips) |
 | `vm domain ls` | List a VM's custom domains and their verification status (supports `-o json`) |
+| `vm domain add` | Add a custom domain to a VM and print the DNS records to create (supports `-o json`) |
 | `vm domain verify` | Check a custom domain's DNS and put it live; lists the missing records if not ready |
 | `vm domain rm` | Remove a custom domain from a VM (asks to confirm; `--yes` skips it) |
 | `ops ls` | List recent operations (VM starts, deletes, domain changes) with status and age; `--limit`, `-o json` |

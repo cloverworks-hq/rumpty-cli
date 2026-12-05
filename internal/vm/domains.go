@@ -217,3 +217,29 @@ func waitForDomainGone(ctx context.Context, rt *app.Runtime, target *api.VM, dom
 		}
 	}
 }
+
+// AddDomain attaches a custom domain to a VM and prints the DNS records to
+// create before running verify.
+func AddDomain(ctx context.Context, rt *app.Runtime, vmRef, domainName string, format term.OutputFormat) error {
+	spin := term.StartSpinner(rt.ErrOut(), "Finding "+vmRef)
+	defer func() { spin.Stop() }()
+	target, err := Find(ctx, rt, vmRef)
+	if err != nil {
+		return err
+	}
+	spin.Update("Adding " + domainName)
+	domain, err := rt.API().AddVMCustomDomain(ctx, strings.TrimSpace(rt.Config.Workspace), target.UID, strings.TrimSpace(domainName))
+	if err != nil {
+		return fmt.Errorf("add %s to %s: %w", domainName, target.Slug, err)
+	}
+	spin.Stop()
+
+	w := rt.Streams.Out
+	if format == term.OutputJSON {
+		return term.WriteJSON(w, domain)
+	}
+	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Added %s to %s", domain.DomainName, target.Slug)))
+	fmt.Fprintln(w, strings.Replace(dnsHint(&target, &domain), ", then run this again:", ":", 1))
+	fmt.Fprintf(w, "Then run: rumpty vm domain verify %s %s\n", target.Slug, domain.DomainName)
+	return nil
+}

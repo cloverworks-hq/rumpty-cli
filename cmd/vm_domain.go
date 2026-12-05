@@ -19,7 +19,7 @@ func newVMDomainCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newVMDomainListCmd(rt), newVMDomainVerifyCmd(rt), newVMDomainRmCmd(rt))
+	cmd.AddCommand(newVMDomainListCmd(rt), newVMDomainAddCmd(rt), newVMDomainVerifyCmd(rt), newVMDomainRmCmd(rt))
 	return cmd
 }
 
@@ -79,5 +79,29 @@ func newVMDomainRmCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")
+	return cmd
+}
+
+func newVMDomainAddCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:               "add <vm> <domain>",
+		Short:             "Add a custom domain to a VM and show the DNS records to create",
+		Long:              "Add a custom domain (a subdomain, such as app.example.com) to a VM. This prints the DNS records to create; then run `rumpty vm domain verify`.",
+		Example:           "  rumpty vm domain add web-1 app.example.com",
+		Args:              exactArgs(2, "need a VM name and a domain"),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.AddDomain(cmd.Context(), rt, args[0], args[1], format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }

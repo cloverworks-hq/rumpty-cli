@@ -86,6 +86,21 @@ func (mr *MockClientAPIMockRecorder) AddSSHKey(ctx, workspace, req any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddSSHKey", reflect.TypeOf((*MockClientAPI)(nil).AddSSHKey), ctx, workspace, req)
 }
 
+// AddVMCustomDomain mocks base method.
+func (m *MockClientAPI) AddVMCustomDomain(ctx context.Context, workspace, vmUID, domainName string) (api.VMCustomDomain, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AddVMCustomDomain", ctx, workspace, vmUID, domainName)
+	ret0, _ := ret[0].(api.VMCustomDomain)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AddVMCustomDomain indicates an expected call of AddVMCustomDomain.
+func (mr *MockClientAPIMockRecorder) AddVMCustomDomain(ctx, workspace, vmUID, domainName any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddVMCustomDomain", reflect.TypeOf((*MockClientAPI)(nil).AddVMCustomDomain), ctx, workspace, vmUID, domainName)
+}
+
 // ApplyDeploymentEnv mocks base method.
 func (m *MockClientAPI) ApplyDeploymentEnv(ctx context.Context, workspace, deploymentUID, idempotency string) (api.DeploymentOperation, error) {
 	m.ctrl.T.Helper()
