@@ -1025,6 +1025,21 @@ func (mr *MockClientAPIMockRecorder) ListLoadBalancers(ctx, workspace any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListLoadBalancers", reflect.TypeOf((*MockClientAPI)(nil).ListLoadBalancers), ctx, workspace)
 }
 
+// ListOperations mocks base method.
+func (m *MockClientAPI) ListOperations(ctx context.Context, workspace string) ([]api.Operation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListOperations", ctx, workspace)
+	ret0, _ := ret[0].([]api.Operation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListOperations indicates an expected call of ListOperations.
+func (mr *MockClientAPIMockRecorder) ListOperations(ctx, workspace any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListOperations", reflect.TypeOf((*MockClientAPI)(nil).ListOperations), ctx, workspace)
+}
+
 // ListPlans mocks base method.
 func (m *MockClientAPI) ListPlans(ctx context.Context) ([]api.Plan, error) {
 	m.ctrl.T.Helper()

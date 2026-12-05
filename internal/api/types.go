@@ -52,6 +52,8 @@ type Operation struct {
 	ResourceName string `json:"resource_name"`
 	Action       string `json:"action"`
 	Status       string `json:"status"`
+	StartedAt    string `json:"started_at,omitempty"`
+	FinishedAt   string `json:"finished_at,omitempty"`
 	CreatedAt    string `json:"created_at"`
 	EventsURL    string `json:"events_url"`
 }

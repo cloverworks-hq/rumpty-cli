@@ -38,6 +38,7 @@ type ClientAPI interface {
 	AddLoadBalancerTargets(ctx context.Context, workspace, uid string, vmUIDs []string, idempotency string) (LoadBalancerOperationResult, error)
 	RemoveLoadBalancerTarget(ctx context.Context, workspace, uid, vmUID, idempotency string) (LoadBalancerOperationResult, error)
 	GetOperation(ctx context.Context, workspace, operationID string) (Operation, error)
+	ListOperations(ctx context.Context, workspace string) ([]Operation, error)
 	ListDeployments(ctx context.Context, workspace string) ([]Deployment, error)
 	GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error)
 	ListDeploymentRuns(ctx context.Context, workspace, deploymentUID string) ([]DeploymentRun, error)

@@ -105,6 +105,8 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `vm domain ls` | List a VM's custom domains and their verification status (supports `-o json`) |
 | `vm domain verify` | Check a custom domain's DNS and put it live; lists the missing records if not ready |
 | `vm domain rm` | Remove a custom domain from a VM (asks to confirm; `--yes` skips it) |
+| `ops ls` | List recent operations (VM starts, deletes, domain changes) with status and age; `--limit`, `-o json` |
+| `ops get` | Show one operation (supports `-o json`) |
 | `plans` / `images` / `zones` | List the plans, OS images and zones to use with `vm create` |
 | `load-balancer` (alias `lb`) | Put several VMs behind one HTTPS address: `ls`, `get`, `create`, `update`, `delete`, `add-target`, `remove-target` |
 | `workspaces` | List workspaces you can access |

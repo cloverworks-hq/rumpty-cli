@@ -100,6 +100,7 @@ func NewRoot(rt *app.Runtime) *cobra.Command {
 		newBucketCmd(rt),
 		newFirewallCmd(rt),
 		newVolumeCmd(rt),
+		newOpsCmd(rt),
 		newK8sCmd(rt),
 		newWhoamiCmd(rt),
 		newVersionCmd(rt),
