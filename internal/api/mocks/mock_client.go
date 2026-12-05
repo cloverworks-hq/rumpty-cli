@@ -1383,6 +1383,21 @@ func (mr *MockClientAPIMockRecorder) RestartDeployment(ctx, workspace, deploymen
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RestartDeployment", reflect.TypeOf((*MockClientAPI)(nil).RestartDeployment), ctx, workspace, deploymentUID, idempotency)
 }
 
+// RestoreDatabaseSnapshot mocks base method.
+func (m *MockClientAPI) RestoreDatabaseSnapshot(ctx context.Context, workspace, dbUID, snapshotUID, idempotency string) (api.DatabaseSnapshotOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RestoreDatabaseSnapshot", ctx, workspace, dbUID, snapshotUID, idempotency)
+	ret0, _ := ret[0].(api.DatabaseSnapshotOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RestoreDatabaseSnapshot indicates an expected call of RestoreDatabaseSnapshot.
+func (mr *MockClientAPIMockRecorder) RestoreDatabaseSnapshot(ctx, workspace, dbUID, snapshotUID, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RestoreDatabaseSnapshot", reflect.TypeOf((*MockClientAPI)(nil).RestoreDatabaseSnapshot), ctx, workspace, dbUID, snapshotUID, idempotency)
+}
+
 // RevealDeploymentEnvVar mocks base method.
 func (m *MockClientAPI) RevealDeploymentEnvVar(ctx context.Context, workspace, deploymentUID, envUID string) (api.DeploymentEnvVar, error) {
 	m.ctrl.T.Helper()

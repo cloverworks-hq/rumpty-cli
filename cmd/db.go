@@ -85,7 +85,7 @@ func newDBSnapshotCmd(rt *app.Runtime) *cobra.Command {
 			return cmd.Help()
 		},
 	}
-	cmd.AddCommand(newDBSnapshotListCmd(rt), newDBSnapshotCreateCmd(rt))
+	cmd.AddCommand(newDBSnapshotListCmd(rt), newDBSnapshotCreateCmd(rt), newDBSnapshotRestoreCmd(rt))
 	return cmd
 }
 
@@ -129,5 +129,23 @@ func newDBSnapshotCreateCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Snapshot name (default <db>-YYYYMMDD-HHMM)")
+	return cmd
+}
+
+func newDBSnapshotRestoreCmd(rt *app.Runtime) *cobra.Command {
+	var yes bool
+	cmd := &cobra.Command{
+		Use:     "restore <db> <snapshot>",
+		Short:   "Restore a database from a snapshot (replaces its current data)",
+		Example: "  rumpty db snapshot restore prod-db before-migration\n  rumpty db snapshot restore prod-db before-migration --yes",
+		Args:    exactArgs(2, "need a database name and a snapshot"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return db.RestoreSnapshot(cmd.Context(), rt, args[0], args[1], yes)
+		},
+	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
 	return cmd
 }

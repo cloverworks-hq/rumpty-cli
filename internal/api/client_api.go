@@ -41,6 +41,7 @@ type ClientAPI interface {
 	GetOperation(ctx context.Context, workspace, operationID string) (Operation, error)
 	ListDatabaseSnapshots(ctx context.Context, workspace, dbUID string) ([]DatabaseSnapshot, error)
 	CreateDatabaseSnapshot(ctx context.Context, workspace, dbUID, name, idempotency string) (DatabaseSnapshotOperation, error)
+	RestoreDatabaseSnapshot(ctx context.Context, workspace, dbUID, snapshotUID, idempotency string) (DatabaseSnapshotOperation, error)
 	ListOperations(ctx context.Context, workspace string) ([]Operation, error)
 	ListDeployments(ctx context.Context, workspace string) ([]Deployment, error)
 	GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error)

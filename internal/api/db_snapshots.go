@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/url"
 	"time"
 )
 
@@ -47,5 +48,14 @@ func (c *Client) CreateDatabaseSnapshot(ctx context.Context, workspace, dbUID, n
 	}{Name: name}
 	var data DatabaseSnapshotOperation
 	err := c.post(ctx, dbPath(dbUID)+"/snapshots", req, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
+
+// RestoreDatabaseSnapshot queues restoring a database, in place, from one of
+// its snapshots.
+func (c *Client) RestoreDatabaseSnapshot(ctx context.Context, workspace, dbUID, snapshotUID, idempotency string) (DatabaseSnapshotOperation, error) {
+	var data DatabaseSnapshotOperation
+	path := dbPath(dbUID) + "/snapshots/" + url.PathEscape(snapshotUID) + "/restore"
+	err := c.post(ctx, path, struct{}{}, &data, workspaceRequestOptions(workspace, idempotency))
 	return data, err
 }
