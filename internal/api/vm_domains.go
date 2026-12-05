@@ -41,3 +41,14 @@ func (c *Client) DeleteVMCustomDomain(ctx context.Context, workspace, vmUID, dom
 	err := c.deleteWithOptions(ctx, path, &data, workspaceRequestOptions(workspace, idempotency))
 	return data, err
 }
+
+// AddVMCustomDomain attaches a custom domain to a VM. The response carries the
+// TXT verification value; DNS is checked later by VerifyVMCustomDomain.
+func (c *Client) AddVMCustomDomain(ctx context.Context, workspace, vmUID, domainName string) (VMCustomDomain, error) {
+	req := struct {
+		DomainName string `json:"domain_name"`
+	}{DomainName: domainName}
+	var data VMCustomDomain
+	err := c.post(ctx, vmPath(vmUID, "domains"), req, &data, workspaceRequestOptions(workspace, ""))
+	return data, err
+}
