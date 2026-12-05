@@ -122,7 +122,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `db snapshot restore` | Restore a database from a snapshot, replacing its data (asks to confirm; `--yes` skips it) |
 | `ssh-key` | List, add or remove SSH public keys. Use `ssh-key ls` to find key UIDs for `vm create`. |
 | `api-key` | Create, list and revoke API keys |
-| `bucket` | Manage buckets, objects and access keys: `ls`, `objects`, `cp`, `rm-object`, `keys` |
+| `bucket` | Manage buckets, objects and access keys: `create`, `ls`, `objects`, `cp`, `rm-object`, `keys` |
 | `firewall` | List (`ls`) policies and view (`get`) one with its rules and attachments; both support `-o json`. Also create and delete policies, and manage their rules and attachments |
 | `volume` | List (`ls`) volumes with what each is attached to; view (`get`) one volume's details and disk usage; both support `-o json`. Also create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
