@@ -221,6 +221,21 @@ func (mr *MockClientAPIMockRecorder) CreateCluster(ctx, workspace, req, idempote
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCluster", reflect.TypeOf((*MockClientAPI)(nil).CreateCluster), ctx, workspace, req, idempotency)
 }
 
+// CreateDatabaseSnapshot mocks base method.
+func (m *MockClientAPI) CreateDatabaseSnapshot(ctx context.Context, workspace, dbUID, name, idempotency string) (api.DatabaseSnapshotOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDatabaseSnapshot", ctx, workspace, dbUID, name, idempotency)
+	ret0, _ := ret[0].(api.DatabaseSnapshotOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateDatabaseSnapshot indicates an expected call of CreateDatabaseSnapshot.
+func (mr *MockClientAPIMockRecorder) CreateDatabaseSnapshot(ctx, workspace, dbUID, name, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDatabaseSnapshot", reflect.TypeOf((*MockClientAPI)(nil).CreateDatabaseSnapshot), ctx, workspace, dbUID, name, idempotency)
+}
+
 // CreateFirewallPolicy mocks base method.
 func (m *MockClientAPI) CreateFirewallPolicy(ctx context.Context, workspace string, req api.CreateFirewallPolicyRequest) (api.FirewallPolicy, error) {
 	m.ctrl.T.Helper()
@@ -873,6 +888,21 @@ func (m *MockClientAPI) ListClusters(ctx context.Context, workspace string) ([]a
 func (mr *MockClientAPIMockRecorder) ListClusters(ctx, workspace any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListClusters", reflect.TypeOf((*MockClientAPI)(nil).ListClusters), ctx, workspace)
+}
+
+// ListDatabaseSnapshots mocks base method.
+func (m *MockClientAPI) ListDatabaseSnapshots(ctx context.Context, workspace, dbUID string) ([]api.DatabaseSnapshot, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDatabaseSnapshots", ctx, workspace, dbUID)
+	ret0, _ := ret[0].([]api.DatabaseSnapshot)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDatabaseSnapshots indicates an expected call of ListDatabaseSnapshots.
+func (mr *MockClientAPIMockRecorder) ListDatabaseSnapshots(ctx, workspace, dbUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDatabaseSnapshots", reflect.TypeOf((*MockClientAPI)(nil).ListDatabaseSnapshots), ctx, workspace, dbUID)
 }
 
 // ListDatabases mocks base method.
