@@ -21,9 +21,12 @@ type BucketKey struct {
 	AccessKeyID      string `json:"access_key_id"`
 	SecretAccessKey  string `json:"secret_access_key,omitempty"`
 	SecretInKeychain bool   `json:"secret_in_keychain,omitempty"`
-	Endpoint         string `json:"endpoint"`
-	Region           string `json:"region"`
-	Bucket           string `json:"bucket"`
+	// KeychainAccount names the keychain item this directory's secret is in.
+	// Files written before it existed shared the "bucket:<uid>" item.
+	KeychainAccount string `json:"keychain_account,omitempty"`
+	Endpoint        string `json:"endpoint"`
+	Region          string `json:"region"`
+	Bucket          string `json:"bucket"`
 }
 
 func loadBucketKey(bucketUID string) (BucketKey, bool) {
@@ -35,14 +38,40 @@ func loadBucketKey(bucketUID string) (BucketKey, bool) {
 	if !ok {
 		return BucketKey{}, false
 	}
+	account := bucketKeyAccount(bucketUID)
 	switch {
+	case key.KeychainAccount != "":
+		// Only this directory's own item is read. A missing item, or a file
+		// copied from another directory, means no key.
+		if key.KeychainAccount == account {
+			key.SecretAccessKey, _ = credentials.LoadSecret(account)
+		}
+	case key.SecretInKeychain && account == legacyBucketKeyAccount(bucketUID):
+		key.SecretAccessKey, _ = credentials.LoadSecret(account)
 	case key.SecretInKeychain:
-		key.SecretAccessKey, _ = credentials.LoadSecret(bucketKeyAccount(bucketUID))
+		// Written by a version that kept every directory's secret in the
+		// shared "bucket:<uid>" item. Copy it to this directory's own item
+		// once; the entry records the account, so this never runs again here.
+		secret, ok := credentials.LoadSecret(legacyBucketKeyAccount(bucketUID))
+		switch {
+		case ok && credentials.StoreSecret(account, secret):
+			key.SecretAccessKey = secret
+			recordBucketKeyAccount(keys, bucketUID, &key, account)
+		case ok:
+			// The keychain took the read but not the write: use the secret
+			// for this run without writing it anywhere else.
+			key.SecretAccessKey = secret
+		case credentials.KeychainAvailable():
+			// Nothing to copy. Record that this directory has no secret, so a
+			// later key saved by another directory isn't picked up here.
+			recordBucketKeyAccount(keys, bucketUID, &key, account)
+		}
 	case key.SecretAccessKey != "" && credentials.KeychainAvailable():
 		// Move a secret saved by an older version into the keychain.
 		_ = saveBucketKey(bucketUID, &key)
 	}
 	key.SecretInKeychain = false
+	key.KeychainAccount = ""
 	if key.AccessKeyID == "" || key.SecretAccessKey == "" || key.Endpoint == "" || key.Bucket == "" {
 		return BucketKey{}, false
 	}
@@ -58,9 +87,15 @@ func saveBucketKey(bucketUID string, key *BucketKey) error {
 	}
 	stored := *key
 	stored.SecretInKeychain = false
-	if stored.SecretAccessKey != "" && credentials.StoreSecret(bucketKeyAccount(bucketUID), stored.SecretAccessKey) {
+	stored.KeychainAccount = ""
+	account := bucketKeyAccount(bucketUID)
+	if stored.SecretAccessKey != "" && credentials.StoreSecret(account, stored.SecretAccessKey) {
 		stored.SecretAccessKey = ""
-		stored.SecretInKeychain = true
+		stored.KeychainAccount = account
+		// Older versions only know secret_in_keychain and read
+		// "bucket:<uid>". Set it only when that is this directory's item, so
+		// an older CLI in another directory doesn't read the main one.
+		stored.SecretInKeychain = account == legacyBucketKeyAccount(bucketUID)
 	}
 	keys[bucketUID] = stored
 	return writeKeysFile(keys)
@@ -76,8 +111,26 @@ func dropBucketKey(bucketUID string) {
 	_ = writeKeysFile(keys)
 }
 
-func bucketKeyAccount(bucketUID string) string {
+// recordBucketKeyAccount rewrites the entry without its secret and with the
+// keychain account it now lives in.
+func recordBucketKeyAccount(keys map[string]BucketKey, bucketUID string, key *BucketKey, account string) {
+	stored := *key
+	stored.SecretAccessKey = ""
+	stored.SecretInKeychain = false
+	stored.KeychainAccount = account
+	keys[bucketUID] = stored
+	_ = writeKeysFile(keys)
+}
+
+// legacyBucketKeyAccount is the account every config directory used before
+// secrets were kept per directory.
+func legacyBucketKeyAccount(bucketUID string) string {
 	return "bucket:" + bucketUID
+}
+
+// bucketKeyAccount is the keychain account for this config directory's secret.
+func bucketKeyAccount(bucketUID string) string {
+	return credentials.ScopedAccount(legacyBucketKeyAccount(bucketUID))
 }
 
 func keysFilePath() (string, error) {
@@ -133,7 +186,8 @@ func RevokeSavedKeys(ctx context.Context, client api.ClientAPI) ([]string, error
 		return nil, err
 	}
 	var notRevoked []string
-	for bucketUID, key := range keys {
+	for bucketUID := range keys {
+		key := keys[bucketUID]
 		credentials.DeleteSecret(bucketKeyAccount(bucketUID))
 		if client != nil && key.UID != "" && key.Workspace != "" {
 			if err := client.RevokeAssetAccessKey(ctx, key.Workspace, key.UID); err == nil {
