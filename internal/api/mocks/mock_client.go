@@ -341,6 +341,20 @@ func (mr *MockClientAPIMockRecorder) CreateVolume(ctx, workspace, req any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateVolume", reflect.TypeOf((*MockClientAPI)(nil).CreateVolume), ctx, workspace, req)
 }
 
+// DeleteAssetBucket mocks base method.
+func (m *MockClientAPI) DeleteAssetBucket(ctx context.Context, workspace, bucketUID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAssetBucket", ctx, workspace, bucketUID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteAssetBucket indicates an expected call of DeleteAssetBucket.
+func (mr *MockClientAPIMockRecorder) DeleteAssetBucket(ctx, workspace, bucketUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAssetBucket", reflect.TypeOf((*MockClientAPI)(nil).DeleteAssetBucket), ctx, workspace, bucketUID)
+}
+
 // DeleteBucketObject mocks base method.
 func (m *MockClientAPI) DeleteBucketObject(ctx context.Context, workspace, objectUID string) error {
 	m.ctrl.T.Helper()

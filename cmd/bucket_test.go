@@ -46,20 +46,6 @@ func expectBuckets(m *mocks.MockClientAPIMockRecorder) {
 	m.ListAssetBuckets(gomock.Any(), "ws-1").Return([]api.AssetBucket{testBucket}, nil)
 }
 
-func expectCreate(req api.CreateAssetBucketRequest) func(m *mocks.MockClientAPIMockRecorder) {
-	return func(m *mocks.MockClientAPIMockRecorder) {
-		gomock.InOrder(
-			m.CreateAssetBucket(gomock.Any(), "ws-1", req, gomock.Any()).
-				Return(api.AssetBucketOperationResult{
-					OperationID: "op-1",
-					Status:      "queued",
-					Bucket:      api.AssetBucket{UID: "b-1", Slug: req.Name},
-				}, nil),
-			m.GetOperation(gomock.Any(), "ws-1", "op-1").Return(api.Operation{Status: "succeeded"}, nil),
-		)
-	}
-}
-
 func TestBucketLs_printsBuckets(t *testing.T) {
 	out, err := runBucket(t, expectBuckets, "ls", "--ws", "ws-1")
 	require.NoError(t, err)
@@ -81,11 +67,42 @@ func TestBucketLs_requiresWorkspace(t *testing.T) {
 	assert.True(t, config.IsUsageError(err))
 	assert.Empty(t, out)
 }
-
+func expectCreate(req api.CreateAssetBucketRequest) func(m *mocks.MockClientAPIMockRecorder) {
+	return func(m *mocks.MockClientAPIMockRecorder) {
+		gomock.InOrder(
+			m.CreateAssetBucket(gomock.Any(), "ws-1", req, gomock.Any()).
+				Return(api.AssetBucketOperationResult{
+					OperationID: "op-1",
+					Status:      "queued",
+					Bucket:      api.AssetBucket{UID: "b-1", Slug: req.Name},
+				}, nil),
+			m.GetOperation(gomock.Any(), "ws-1", "op-1").Return(api.Operation{Status: "succeeded"}, nil),
+		)
+	}
+}
 func TestBucketCreate_createsAndWaits(t *testing.T) {
 	out, err := runBucket(t, expectCreate(api.CreateAssetBucketRequest{Name: "dev-assets", Visibility: "public"}),
 		"create", "dev-assets", "--ws", "ws-1")
 	require.NoError(t, err)
 	assert.Contains(t, out, "Created bucket dev-assets")
 	assert.NotContains(t, out, "Queued")
+}
+
+func expectDelete() func(m *mocks.MockClientAPIMockRecorder) {
+	return func(m *mocks.MockClientAPIMockRecorder) {
+		gomock.InOrder(
+			m.ListAssetBuckets(gomock.Any(), "ws-1").Return([]api.AssetBucket{testBucket}, nil),
+			m.DeleteAssetBucket(gomock.Any(), "ws-1", testBucket.UID).Return(nil),
+		)
+	}
+}
+func TestBucketRm_deletesWithYes(t *testing.T) {
+	out, err := runBucket(t, expectDelete(), "rm", "dev-assets", "--ws", "ws-1", "--yes")
+	require.NoError(t, err)
+	assert.Contains(t, out, "Deleted dev assets")
+}
+
+func TestBucketRm_requiresYesWhenNotInteractive(t *testing.T) {
+	_, err := runBucket(t, expectBuckets, "rm", "dev-assets", "--ws", "ws-1")
+	require.ErrorContains(t, err, "--yes")
 }

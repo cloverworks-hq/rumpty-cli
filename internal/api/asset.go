@@ -82,6 +82,10 @@ func (c *Client) CreateAssetBucket(ctx context.Context, workspace string, req Cr
 	return data, err
 }
 
+func (c *Client) DeleteAssetBucket(ctx context.Context, workspace, bucketUID string) error {
+	return c.deleteWithOptions(ctx, "/v1/asset-buckets/"+url.PathEscape(bucketUID), nil, workspaceRequestOptions(workspace, ""))
+}
+
 func (c *Client) RevokeAssetAccessKey(ctx context.Context, workspace, keyUID string) error {
 	path := "/v1/asset-bucket-access-keys/" + url.PathEscape(keyUID)
 	return c.deleteWithOptions(ctx, path, nil, requestOptions{

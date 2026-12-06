@@ -62,6 +62,7 @@ type ClientAPI interface {
 	RollbackDeployment(ctx context.Context, workspace, deploymentUID, runUID, idempotency string) (DeploymentOperation, error)
 	ListAssetBuckets(ctx context.Context, workspace string) ([]AssetBucket, error)
 	CreateAssetBucket(ctx context.Context, workspace string, req CreateAssetBucketRequest, idempotency string) (AssetBucketOperationResult, error)
+	DeleteAssetBucket(ctx context.Context, workspace, bucketUID string) error
 	CreateAssetAccessKey(ctx context.Context, workspace, bucketUID string, req CreateAssetAccessKeyRequest) (CreateAssetAccessKeyResult, error)
 	ListAssetAccessKeys(ctx context.Context, workspace, bucketUID string) ([]AssetAccessKey, error)
 	RevokeAssetAccessKey(ctx context.Context, workspace, keyUID string) error
