@@ -236,6 +236,21 @@ func (mr *MockClientAPIMockRecorder) CreateCluster(ctx, workspace, req, idempote
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateCluster", reflect.TypeOf((*MockClientAPI)(nil).CreateCluster), ctx, workspace, req, idempotency)
 }
 
+// CreateDatabase mocks base method.
+func (m *MockClientAPI) CreateDatabase(ctx context.Context, workspace string, req *api.CreateDatabaseRequest, idempotency string) (api.DatabaseOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDatabase", ctx, workspace, req, idempotency)
+	ret0, _ := ret[0].(api.DatabaseOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateDatabase indicates an expected call of CreateDatabase.
+func (mr *MockClientAPIMockRecorder) CreateDatabase(ctx, workspace, req, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDatabase", reflect.TypeOf((*MockClientAPI)(nil).CreateDatabase), ctx, workspace, req, idempotency)
+}
+
 // CreateDatabaseSnapshot mocks base method.
 func (m *MockClientAPI) CreateDatabaseSnapshot(ctx context.Context, workspace, dbUID, name, idempotency string) (api.DatabaseSnapshotOperation, error) {
 	m.ctrl.T.Helper()

@@ -112,6 +112,7 @@ type ClientAPI interface {
 	ListInvitations(ctx context.Context, workspaceUID, workspaceSlug string) ([]WorkspaceInvitation, error)
 	RevokeInvitation(ctx context.Context, workspaceUID, workspaceSlug, invitationUID string) (WorkspaceInvitation, error)
 	ListDatabases(ctx context.Context, workspace string) ([]Database, error)
+	CreateDatabase(ctx context.Context, workspace string, req *CreateDatabaseRequest, idempotency string) (DatabaseOperationResult, error)
 	DeleteDatabase(ctx context.Context, workspace, dbUID, idempotency string) (DatabaseOperationResult, error)
 	GetDatabase(ctx context.Context, workspace, dbUID string) (Database, error)
 	GetDatabaseCredentials(ctx context.Context, workspace, dbUID string) (DatabaseCredentials, error)

@@ -23,11 +23,36 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newDBCreateCmd(rt))
 	cmd.AddCommand(newDBDeleteCmd(rt))
 	cmd.AddCommand(newDBInfoCmd(rt))
 	cmd.AddCommand(newDBQueryCmd(rt))
 	cmd.AddCommand(newDBResizeCmd(rt))
 	cmd.AddCommand(newDBSnapshotCmd(rt))
+	return cmd
+}
+
+func newDBCreateCmd(rt *app.Runtime) *cobra.Command {
+	var engine, version, plan, snapshot string
+	var public bool
+	cmd := &cobra.Command{
+		Use:   "create <name>",
+		Short: "Create a database",
+		Example: `  rumpty db create dev-db --engine postgres --version 17 --plan database-seed-olas-closet
+  rumpty db create cache --engine redis  --version 8.1 --plan database-redis-playground-olas-closet`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return db.Create(cmd.Context(), rt, args[0], engine, version, plan, snapshot, public)
+		},
+	}
+	cmd.Flags().StringVar(&engine, "engine", "", "Database engine (postgres, mysql, redis)")
+	cmd.Flags().StringVar(&version, "version", "", "Engine version")
+	cmd.Flags().StringVar(&plan, "plan", "", "Plan slug")
+	cmd.Flags().StringVar(&snapshot, "snapshot", "", "Create from a database snapshot UID")
+	cmd.Flags().BoolVar(&public, "public", false, "Grant a MySQL or Redis database a public hostname and port")
 	return cmd
 }
 

@@ -28,6 +28,16 @@ type Database struct {
 type DatabaseOperationResult struct {
 	OperationID string   `json:"operation_id"`
 	Database    Database `json:"database"`
+	Status      string   `json:"status"`
+}
+
+type CreateDatabaseRequest struct {
+	Name         string `json:"name"`
+	Engine       string `json:"engine,omitempty"`
+	Version      string `json:"version,omitempty"`
+	PlanSlug     string `json:"plan_slug,omitempty"`
+	PublicAccess bool   `json:"public_access,omitempty"`
+	SnapshotUID  string `json:"snapshot_uid,omitempty"`
 }
 
 func dbPath(uid string) string {
@@ -48,6 +58,12 @@ func (c *Client) ListDatabases(ctx context.Context, workspace string) ([]Databas
 		return []Database{}, nil
 	}
 	return data, nil
+}
+
+func (c *Client) CreateDatabase(ctx context.Context, workspace string, req *CreateDatabaseRequest, idempotency string) (DatabaseOperationResult, error) {
+	var data DatabaseOperationResult
+	err := c.post(ctx, "/v1/databases", req, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
 }
 
 // DeleteDatabase queues deletion of a database. The database's snapshots are

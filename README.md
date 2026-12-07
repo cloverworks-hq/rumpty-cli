@@ -117,6 +117,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `audit ls` | Show the audit log, newest first, with `--action`, `--resource-type`, `--from`, `--to` and `--limit` filters; `--trail` shows every member's activity in a workspace (owner or admin); `-o json` for JSON |
 | `ws members` | List a workspace's members and their roles; `-o json` for JSON |
 | `ws invitations` | List or revoke pending workspace invitations |
+| `db create` | Create a managed database |
 | `db rm` | Delete a managed database (asks for confirmation) |
 | `db info` | Show a database and its connection details (`--show-password` reveals the password) |
 | `db query` | Run a read-only SQL query or Redis command and print the result as a table (supports `-o json`; `--redis-db` picks the Redis database) |
