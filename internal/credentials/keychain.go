@@ -53,6 +53,17 @@ func LoadSecret(account string) (string, bool) {
 
 var errKeychainOff = errors.New("keychain not in use")
 
+// ErrSecretNotFound is the error LookupSecret returns when the keychain
+// answered that nothing is saved under the account.
+var ErrSecretNotFound = keyring.ErrNotFound
+
+// LookupSecret is LoadSecret with the reason a read failed. Only
+// ErrSecretNotFound means the secret is missing; any other error (no
+// keychain, a denied or timed-out prompt) says nothing about whether it exists.
+func LookupSecret(account string) (string, error) {
+	return readSecret(account)
+}
+
 func readSecret(account string) (string, error) {
 	if !keychainOn() {
 		return "", errKeychainOff

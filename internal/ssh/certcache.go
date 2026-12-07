@@ -71,10 +71,6 @@ func (e *certStoreEntry) account() string {
 	return certKeyAccount(e.APIURL, e.Workspace, e.VMSlug, e.GuestUser)
 }
 
-func (e *certStoreEntry) legacyAccount() string {
-	return legacyCertKeyAccount(e.APIURL, e.Workspace, e.VMSlug, e.GuestUser)
-}
-
 func (e *certStoreEntry) forgetKey() {
 	if e.KeyInKeychain {
 		credentials.DeleteSecret(e.account())
@@ -190,23 +186,15 @@ func loadCertStoreEntry(apiURL, workspace, vmSlug, guestUser string) (cachedSess
 	}
 
 	privateB64 := match.PrivateKeyB64
-	fromLegacy := false
 	if match.KeyInKeychain {
+		// Only this directory's own key is used. A key saved under the old
+		// shared account is a cache miss, so a new short-lived certificate is
+		// issued instead.
 		privateB64, _ = credentials.LoadSecret(match.account())
-		if privateB64 == "" && match.legacyAccount() != match.account() {
-			// Saved by a version that kept every directory's key under one
-			// account. The key is only used if it matches this entry's
-			// certificate, so another directory's key is never picked up.
-			privateB64, _ = credentials.LoadSecret(match.legacyAccount())
-			fromLegacy = true
-		}
 	}
 	key, err := decodeStoredKeyPair(privateB64, match.PublicKeyB64)
 	if err != nil {
 		return cachedSession{}, false, nil
-	}
-	if fromLegacy {
-		credentials.StoreSecret(match.account(), privateB64)
 	}
 
 	expiresAt, _ := time.Parse(time.RFC3339, match.ExpiresAt)

@@ -52,20 +52,22 @@ func loadBucketKey(bucketUID string) (BucketKey, bool) {
 		// Written by a version that kept every directory's secret in the
 		// shared "bucket:<uid>" item. Copy it to this directory's own item
 		// once; the entry records the account, so this never runs again here.
-		secret, ok := credentials.LoadSecret(legacyBucketKeyAccount(bucketUID))
+		secret, err := credentials.LookupSecret(legacyBucketKeyAccount(bucketUID))
 		switch {
-		case ok && credentials.StoreSecret(account, secret):
+		case err == nil && credentials.StoreSecret(account, secret):
 			key.SecretAccessKey = secret
 			recordBucketKeyAccount(keys, bucketUID, &key, account)
-		case ok:
+		case err == nil:
 			// The keychain took the read but not the write: use the secret
 			// for this run without writing it anywhere else.
 			key.SecretAccessKey = secret
-		case credentials.KeychainAvailable():
+		case errors.Is(err, credentials.ErrSecretNotFound):
 			// Nothing to copy. Record that this directory has no secret, so a
 			// later key saved by another directory isn't picked up here.
 			recordBucketKeyAccount(keys, bucketUID, &key, account)
 		}
+		// Any other error (a denied or timed-out keychain prompt) leaves the
+		// entry as it is, so the copy is tried again next time.
 	case key.SecretAccessKey != "" && credentials.KeychainAvailable():
 		// Move a secret saved by an older version into the keychain.
 		_ = saveBucketKey(bucketUID, &key)

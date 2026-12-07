@@ -180,7 +180,7 @@ func TestCertCache_twoConfigDirsKeepSeparateKeys(t *testing.T) {
 	assert.Equal(t, mainKey.Private, got.Private)
 }
 
-func TestCertCache_upgradeKeepsKeySavedUnderTheOldAccount(t *testing.T) {
+func TestCertCache_upgradeTreatsKeyUnderTheOldAccountAsMiss(t *testing.T) {
 	defer credentials.UseMockKeychain(nil)()
 	useDefaultConfigDir(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -201,12 +201,10 @@ func TestCertCache_upgradeKeepsKeySavedUnderTheOldAccount(t *testing.T) {
 	require.True(t, credentials.StoreSecret(legacy, secret))
 
 	rumptyssh.ResetCertCacheForTest()
-	got, _, ok := rumptyssh.GetCertCacheForTest(testAPIURL, "acme", "my-vm", "")
-	require.True(t, ok)
-	assert.Equal(t, key.Private, got.Private)
-	copied, ok := credentials.LoadSecret(own)
-	require.True(t, ok, "the key is copied to this directory's own account")
-	assert.Equal(t, secret, copied)
+	_, _, ok = rumptyssh.GetCertCacheForTest(testAPIURL, "acme", "my-vm", "")
+	assert.False(t, ok, "a key only under the old shared account is a cache miss")
+	_, ok = credentials.LoadSecret(own)
+	assert.False(t, ok, "the old shared key is not copied")
 	_, ok = credentials.LoadSecret(legacy)
 	assert.True(t, ok, "the shared item stays for the default directory")
 }

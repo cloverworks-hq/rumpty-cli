@@ -214,6 +214,29 @@ func TestBucketKey_upgradeWithNothingToCopyNeverBorrowsTheMainSecret(t *testing.
 	assert.False(t, ok)
 }
 
+func TestBucketKey_upgradeRetriesAfterAKeychainErrorThatIsNotNotFound(t *testing.T) {
+	restore := credentials.UseMockKeychain(errors.New("user denied keychain access"))
+	useDefaultConfigDir(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	writeKeysForTest(t, `{"b1":{"access_key_id":"AK1","secret_in_keychain":true,"endpoint":"https://s3.example","bucket":"backups"}}`)
+
+	_, ok := loadBucketKey("b1")
+	require.False(t, ok)
+	path, err := keysFilePath()
+	require.NoError(t, err)
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "secret_in_keychain", "a failed read must not be recorded as no secret")
+	restore()
+
+	// Once the keychain answers again, the old secret is still copied.
+	defer credentials.UseMockKeychain(nil)()
+	require.True(t, credentials.StoreSecret("bucket:b1", "old-secret"))
+	loaded, ok := loadBucketKey("b1")
+	require.True(t, ok)
+	assert.Equal(t, "old-secret", loaded.SecretAccessKey)
+}
+
 func TestBucketKey_fileCopiedFromAnotherDirHasNoSecret(t *testing.T) {
 	defer credentials.UseMockKeychain(nil)()
 	useDefaultConfigDir(t)
