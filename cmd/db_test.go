@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"testing"
 
@@ -67,4 +68,42 @@ func TestDBCreate_publicFlag(t *testing.T) {
 	}), "create", "cache", "--engine", "redis", "--version", "7", "--plan", "playground", "--public", "--ws", "ws-1")
 	require.NoError(t, err)
 	assert.Contains(t, out, "Created database cache")
+}
+
+func TestDBList_printsDatabases(t *testing.T) {
+	out, err := runDB(t, func(m *mocks.MockClientAPIMockRecorder) {
+		m.ListDatabases(gomock.Any(), "ws-1").Return([]api.Database{
+			{Slug: "prod-db", Status: "ready", Engine: "postgres", Version: "16", PublicAccess: true},
+			{Slug: "cache", Status: "provisioning", Engine: "redis", Version: "", PublicAccess: false},
+		}, nil)
+	}, "ls", "--ws", "ws-1")
+	require.NoError(t, err)
+
+	for _, want := range []string{
+		"NAME", "STATUS", "ENGINE", "VERSION", "PUBLIC",
+		"prod-db", "postgres", "16", "true",
+		"cache", "redis", "-", "false",
+	} {
+		assert.Contains(t, out, want)
+	}
+}
+
+func TestDBList_json(t *testing.T) {
+	out, err := runDB(t, func(m *mocks.MockClientAPIMockRecorder) {
+		m.ListDatabases(gomock.Any(), "ws-1").Return([]api.Database{
+			{UID: "db-1", Slug: "prod-db", Status: "ready", Engine: "postgres", PublicAccess: true},
+		}, nil)
+	}, "ls", "--ws", "ws-1", "-o", "json")
+	require.NoError(t, err)
+	assert.True(t, json.Valid([]byte(out)), out)
+	assert.Contains(t, out, `"slug": "prod-db"`)
+	assert.Contains(t, out, `"public_access": true`)
+}
+
+func TestDBList_empty(t *testing.T) {
+	out, err := runDB(t, func(m *mocks.MockClientAPIMockRecorder) {
+		m.ListDatabases(gomock.Any(), "ws-1").Return([]api.Database{}, nil)
+	}, "ls", "--ws", "ws-1")
+	require.NoError(t, err)
+	assert.Contains(t, out, "No databases in ws-1.")
 }

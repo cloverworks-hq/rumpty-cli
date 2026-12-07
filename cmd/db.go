@@ -23,12 +23,37 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 
+	cmd.AddCommand(newDBListCmd(rt))
 	cmd.AddCommand(newDBCreateCmd(rt))
 	cmd.AddCommand(newDBDeleteCmd(rt))
 	cmd.AddCommand(newDBInfoCmd(rt))
 	cmd.AddCommand(newDBQueryCmd(rt))
 	cmd.AddCommand(newDBResizeCmd(rt))
 	cmd.AddCommand(newDBSnapshotCmd(rt))
+	return cmd
+}
+
+func newDBListCmd(rt *app.Runtime) *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:     "ls",
+		Aliases: []string{"list"},
+		Short:   "List databases",
+		Example: `  rumpty db ls --ws production-team
+  rumpty db ls -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return db.List(cmd.Context(), rt, format)
+		},
+	}
+	addOutputFlag(cmd, &output)
 	return cmd
 }
 
