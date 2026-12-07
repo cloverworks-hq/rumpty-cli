@@ -238,6 +238,29 @@ func testMCPInstallJSONClient(t *testing.T, name string, tc *jsonCase, args []st
 	})
 }
 
+func TestMCPInstallKeepsAnAPIKeyEntry(t *testing.T) {
+	for _, tc := range jsonCases {
+		t.Run(tc.client+"/"+tc.scope, func(t *testing.T) {
+			env := newInstallEnv(t)
+			args := []string{tc.client, "--scope", tc.scope}
+			_, err := runInstall(t, append(args, "--api-key")...)
+			require.NoError(t, err)
+			before := readFile(t, tc.path(env))
+			out, err := runInstall(t, args...)
+			require.NoError(t, err, "re-running install over our API key entry succeeds")
+			assert.Contains(t, out, "with an API key; nothing changed")
+			assert.Contains(t, out, "--force")
+			assert.Equal(t, before, readFile(t, tc.path(env)))
+		})
+	}
+}
+
+func TestMCPInstallersHaveASignInStep(t *testing.T) {
+	for id := range mcpInstallers {
+		assert.NotEmpty(t, mcpSignInStep[id], id)
+	}
+}
+
 func TestMCPInstallVSCodeKeepsExistingInput(t *testing.T) {
 	env := newInstallEnv(t)
 	path := filepath.Join(env.project, ".vscode", "mcp.json")
@@ -346,7 +369,7 @@ model = "mini"
 		{name: "dry run writes nothing", existing: existing, args: []string{"--dry-run"}, wantSame: true},
 		{name: "api key fresh file", args: []string{"--api-key"}, wantParts: []string{codexKeyBlock}},
 		{name: "api key entry kept with --api-key", existing: codexKeyBlock, args: []string{"--api-key"}, wantSame: true},
-		{name: "api key entry conflicts with sign-in", existing: codexKeyBlock, wantErr: "--api-key", wantSame: true},
+		{name: "api key entry kept by sign-in install", existing: codexKeyBlock, wantSame: true},
 		{name: "api key entry replaced by sign-in with --force", existing: codexKeyBlock, args: []string{"--force"}, wantParts: []string{codexBlock}},
 	}
 	for _, tc := range tests {
@@ -464,6 +487,7 @@ func TestMCPInstallClaudeCodeUser(t *testing.T) {
 		_, err := runInstall(t, "claude-code", "--scope", "user")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "--force")
+		assert.Contains(t, err.Error(), "--api-key")
 	})
 	t.Run("force add failure says how to finish", func(t *testing.T) {
 		newInstallEnv(t)

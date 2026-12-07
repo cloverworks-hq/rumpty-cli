@@ -281,7 +281,11 @@ func runMCPInstall(ctx context.Context, out, errOut io.Writer, id string, opts m
 	}
 	updated, change, err := inst.merge(opts.apiKey)(old, opts.force)
 	if errors.Is(err, errMCPConflict) && !opts.apiKey {
-		return fmt.Errorf("%s already has a different rumpty server; rerun with --force to switch it to browser sign-in, or add --api-key to keep using an API key", path)
+		if _, keyChange, keyErr := inst.merge(true)(old, false); keyErr == nil && keyChange == mcpUnchanged {
+			fmt.Fprintf(out, "%s already has the rumpty server with an API key; nothing changed.\nTo switch to browser sign-in, rerun with --force.\n", path)
+			return nil
+		}
+		return fmt.Errorf("%s already has a different rumpty server; rerun with --force to switch it to browser sign-in (or, if it uses an API key, add --api-key)", path)
 	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
@@ -395,6 +399,9 @@ func installClaudeCodeUser(ctx context.Context, out, errOut io.Writer, info *mcp
 		if opts.force {
 			fmt.Fprintf(out, "\nThe old rumpty entry may already be removed. To add it, run:\n\n  %s\n\n", shown)
 			return fmt.Errorf("claude mcp add failed (%v)", err)
+		}
+		if !opts.apiKey {
+			return fmt.Errorf("claude mcp add failed (%v); if rumpty already exists, rerun with --force to switch it to browser sign-in, or add --api-key to keep an API key setup", err)
 		}
 		return fmt.Errorf("claude mcp add failed (%v); if rumpty already exists, rerun with --force to replace it", err)
 	}
