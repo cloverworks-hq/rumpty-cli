@@ -1,46 +1,62 @@
 name: Open PR limit
 
-# pull_request_target is needed for write access on PRs from forks. Safe here:
-# nothing from the PR is checked out or run; only its number and author are read.
+# Every 15 minutes, close the newest pull requests of any outside contributor
+# who has more than LIMIT open. It runs on a schedule, in this repository's own
+# context, so it needs no pull_request_target and never touches PR code.
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
-    types: [opened, reopened]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 
 permissions: {}
+
+concurrency:
+  group: pr-limit
+  cancel-in-progress: false
 
 jobs:
   limit:
     name: At most 2 open PRs per contributor
-    if: >-
-      ${{ !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
-      && !endsWith(github.event.pull_request.user.login, '[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: write
     steps:
-      - name: Close the PR if the author already has too many open
+      - name: Close PRs over the limit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          NUMBER: ${{ github.event.pull_request.number }}
           LIMIT: 2
         run: |
-          # author_association reads CONTRIBUTOR for members whose org
-          # membership is private, so check the author's repo permission too.
-          permission="$(gh api "repos/$REPO/collaborators/$AUTHOR/permission" --jq .permission 2>/dev/null || true)"
-          case "$permission" in
-            admin|maintain|write)
-              echo "$AUTHOR has $permission access; no limit"
-              exit 0
-              ;;
-          esac
-          open="$(gh pr list --repo "$REPO" --author "$AUTHOR" --state open --limit 100 --json number --jq 'length')"
-          echo "$AUTHOR has $open open pull requests (limit $LIMIT)"
-          if [ "$open" -le "$LIMIT" ]; then
-            exit 0
-          fi
-          gh pr close "$NUMBER" --repo "$REPO" --comment "Thanks for contributing! To keep reviews manageable, each contributor can have at most $LIMIT open pull requests at a time, and you have $((open - 1)) others open. This one has been closed; please reopen it, or open it again, once some of your other pull requests are merged or closed.
+          # Open PRs from outside contributors, oldest first per author.
+          gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+            --jq '.[]
+              | select(.user.type != "Bot")
+              | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not)
+              | [.user.login, .created_at, (.number | tostring)] | @tsv' \
+            | sort -t "$(printf '\t')" -k1,1 -k2,2 > prs.tsv
 
-          Each pull request should be based on \`master\` and contain only the change for its issue. See [CONTRIBUTING.md](https://github.com/$REPO/blob/master/CONTRIBUTING.md)."
+          cut -f1 prs.tsv | sort -u | while read -r author; do
+            # author_association reads CONTRIBUTOR for members whose org
+            # membership is private, so check the author's repo permission too.
+            permission="$(gh api "repos/$REPO/collaborators/$author/permission" --jq .permission 2>/dev/null </dev/null || true)"
+            case "$permission" in
+              admin|maintain|write)
+                echo "$author has $permission access; no limit"
+                continue
+                ;;
+            esac
+
+            open="$(awk -F '\t' -v a="$author" '$1 == a' prs.tsv | wc -l | tr -d ' ')"
+            echo "$author has $open open pull requests (limit $LIMIT)"
+            if [ "$open" -le "$LIMIT" ]; then
+              continue
+            fi
+
+            awk -F '\t' -v a="$author" '$1 == a { print $3 }' prs.tsv | tail -n +"$((LIMIT + 1))" | while read -r number; do
+              echo "Closing #$number"
+              gh pr close "$number" --repo "$REPO" --comment "Thanks for contributing! To keep reviews manageable, each contributor can have at most $LIMIT open pull requests at a time. This one has been closed; please reopen it, or open it again, once some of your other pull requests are merged or closed.
+
+          Each pull request should be based on \`master\` and contain only the change for its issue. See [CONTRIBUTING.md](https://github.com/$REPO/blob/master/CONTRIBUTING.md)." </dev/null
+            done
+          done
