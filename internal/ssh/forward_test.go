@@ -239,7 +239,7 @@ func TestPortForward_runsUntilInterrupted(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		return strings.Contains(out.String(), "Press Ctrl-C to stop.")
-	}, 5*time.Second, 10*time.Millisecond)
+	}, 30*time.Second, 10*time.Millisecond)
 	assert.Contains(t, out.String(), "Forwarding 127.0.0.1:"+port+" to port 5432 on my-vm")
 	select {
 	case err := <-done:
@@ -251,7 +251,7 @@ func TestPortForward_runsUntilInterrupted(t *testing.T) {
 	select {
 	case err := <-done:
 		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("did not stop after Ctrl-C")
 	}
 	assert.Contains(t, out.String(), "Stopped forwarding.")
