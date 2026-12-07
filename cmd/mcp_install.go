@@ -42,14 +42,25 @@ const (
 type mcpInstaller struct {
 	scopes []string
 	path   func(scope string) (string, error)
-	merge  func(old []byte, force bool) ([]byte, mcpChange, error)
+	merge  func(apiKey bool) mcpMerge
+}
+
+type mcpMerge func(old []byte, force bool) ([]byte, mcpChange, error)
+
+func byAuth(signIn, apiKey mcpMerge) func(bool) mcpMerge {
+	return func(useKey bool) mcpMerge {
+		if useKey {
+			return apiKey
+		}
+		return signIn
+	}
 }
 
 type mcpHTTPEntry struct {
 	Type    string            `json:"type,omitempty"`
 	URL     string            `json:"url,omitempty"`
 	HTTPURL string            `json:"httpUrl,omitempty"`
-	Headers map[string]string `json:"headers"`
+	Headers map[string]string `json:"headers,omitempty"`
 }
 
 func mustJSON(v any) json.RawMessage {
@@ -67,21 +78,25 @@ func bearer(ref string) map[string]string {
 var (
 	mcpEnvRef = "${" + config.EnvToken + "}"
 
-	claudeCodeEntry = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL, Headers: bearer(mcpEnvRef)})
-	cursorEntry     = mustJSON(mcpHTTPEntry{URL: mcpURL, Headers: bearer("${env:" + config.EnvToken + "}")})
-	vscodeEntry     = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL, Headers: bearer("${input:" + mcpVSCodeInput + "}")})
-	geminiEntry     = mustJSON(mcpHTTPEntry{HTTPURL: mcpURL, Headers: bearer(mcpEnvRef)})
-	vscodeKeyInput  = mustJSON(struct {
+	claudeCodeEntry    = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL})
+	cursorEntry        = mustJSON(mcpHTTPEntry{URL: mcpURL})
+	vscodeEntry        = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL})
+	geminiEntry        = mustJSON(mcpHTTPEntry{HTTPURL: mcpURL})
+	claudeCodeKeyEntry = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL, Headers: bearer(mcpEnvRef)})
+	cursorKeyEntry     = mustJSON(mcpHTTPEntry{URL: mcpURL, Headers: bearer("${env:" + config.EnvToken + "}")})
+	vscodeKeyEntry     = mustJSON(mcpHTTPEntry{Type: "http", URL: mcpURL, Headers: bearer("${input:" + mcpVSCodeInput + "}")})
+	geminiKeyEntry     = mustJSON(mcpHTTPEntry{HTTPURL: mcpURL, Headers: bearer(mcpEnvRef)})
+	vscodeKeyInput     = mustJSON(struct {
 		Type        string `json:"type"`
 		ID          string `json:"id"`
 		Description string `json:"description"`
 		Password    bool   `json:"password"`
 	}{"promptString", mcpVSCodeInput, "RumptyCloud API key", true})
 
-	codexEntry = map[string]any{"url": mcpURL, "bearer_token_env_var": config.EnvToken}
-	codexBlock = "[mcp_servers." + mcpServerName + "]\n" +
-		"url = \"" + mcpURL + "\"\n" +
-		"bearer_token_env_var = \"" + config.EnvToken + "\"\n"
+	codexEntry    = map[string]any{"url": mcpURL}
+	codexBlock    = "[mcp_servers." + mcpServerName + "]\n" + "url = \"" + mcpURL + "\"\n"
+	codexKeyEntry = map[string]any{"url": mcpURL, "bearer_token_env_var": config.EnvToken}
+	codexKeyBlock = codexBlock + "bearer_token_env_var = \"" + config.EnvToken + "\"\n"
 )
 
 func userOrProjectPath(userRel, projectRel string) func(string) (string, error) {
@@ -117,33 +132,48 @@ var mcpInstallers = map[string]mcpInstaller{
 	"claude-code": {
 		scopes: []string{mcpScopeProject, mcpScopeUser},
 		path:   userOrProjectPath("", ".mcp.json"),
-		merge:  jsonServerMerge("claude-code", "mcpServers", claudeCodeEntry, nil),
+		merge: byAuth(
+			jsonServerMerge("claude-code", "mcpServers", claudeCodeEntry, nil),
+			jsonServerMerge("claude-code", "mcpServers", claudeCodeKeyEntry, nil)),
 	},
 	"cursor": {
 		scopes: []string{mcpScopeUser, mcpScopeProject},
 		path:   userOrProjectPath(filepath.Join(".cursor", "mcp.json"), filepath.Join(".cursor", "mcp.json")),
-		merge:  jsonServerMerge("cursor", "mcpServers", cursorEntry, nil),
+		merge: byAuth(
+			jsonServerMerge("cursor", "mcpServers", cursorEntry, nil),
+			jsonServerMerge("cursor", "mcpServers", cursorKeyEntry, nil)),
 	},
 	"vscode": {
 		scopes: []string{mcpScopeProject},
 		path:   userOrProjectPath("", filepath.Join(".vscode", "mcp.json")),
-		merge:  jsonServerMerge("vscode", "servers", vscodeEntry, vscodeKeyInput),
+		merge: byAuth(
+			jsonServerMerge("vscode", "servers", vscodeEntry, nil),
+			jsonServerMerge("vscode", "servers", vscodeKeyEntry, vscodeKeyInput)),
 	},
 	"gemini": {
 		scopes: []string{mcpScopeUser, mcpScopeProject},
 		path:   userOrProjectPath(filepath.Join(".gemini", "settings.json"), filepath.Join(".gemini", "settings.json")),
-		merge:  jsonServerMerge("gemini", "mcpServers", geminiEntry, nil),
+		merge: byAuth(
+			jsonServerMerge("gemini", "mcpServers", geminiEntry, nil),
+			jsonServerMerge("gemini", "mcpServers", geminiKeyEntry, nil)),
 	},
 	"codex": {
 		scopes: []string{mcpScopeUser},
 		path:   codexConfigPath,
-		merge:  mergeCodexTOML,
+		merge:  byAuth(codexMerge(codexEntry, codexBlock), codexMerge(codexKeyEntry, codexKeyBlock)),
 	},
 }
 
-var mcpManualOnly = map[string]string{
-	"zed":            "Zed can't read the key from an environment variable, so its settings need the key itself, and rumpty never writes API keys to files",
-	"claude-desktop": "Claude Desktop can't read the key from an environment variable, so its config needs the key itself, and rumpty never writes API keys to files",
+// mcpManualOnly maps clients rumpty can't install to why, for sign-in and for an API key.
+var mcpManualOnly = map[string][2]string{
+	"zed": {
+		"Zed's settings.json allows comments, which rumpty won't rewrite",
+		"Zed can't read the key from an environment variable, so its settings need the key itself, and rumpty never writes API keys to files",
+	},
+	"claude-desktop": {
+		"Claude Desktop adds remote servers under Settings, Connectors, not in a config file",
+		"Claude Desktop can't read the key from an environment variable, so its config needs the key itself, and rumpty never writes API keys to files",
+	},
 }
 
 // Swapped in tests.
@@ -160,6 +190,7 @@ type mcpInstallOptions struct {
 	scope  string
 	dryRun bool
 	force  bool
+	apiKey bool
 }
 
 func newMCPInstallCmd(rt *app.Runtime) *cobra.Command {
@@ -173,16 +204,18 @@ func newMCPInstallCmd(rt *app.Runtime) *cobra.Command {
 		Short: "Add Rumpty MCP to an AI client's config file",
 		Long: "Add the rumpty server to an MCP client's config file, keeping everything else in it.\n\n" +
 			"Clients: claude-code, cursor, vscode, gemini, codex. For zed and claude-desktop it prints\n" +
-			"the setup steps instead, because those clients need the key pasted into their config.\n\n" +
-			"The config never contains your API key: it points at $" + config.EnvToken + " (or, for VS Code,\n" +
-			"a prompt that stores the key securely).\n\n" +
+			"the setup steps instead.\n\n" +
+			"By default the entry has only the server URL, so the client signs in through your browser.\n" +
+			"With --api-key it sends an API key instead. The config never contains the key: it points at\n" +
+			"$" + config.EnvToken + " (or, for VS Code, a prompt that stores the key securely).\n\n" +
 			"Scopes: user (all projects) or project (files in the current directory).\n" +
 			"Default: project for claude-code and vscode, user for cursor, gemini and codex.\n" +
 			"vscode supports project only; codex supports user only.",
 		Example: `  rumpty mcp install cursor
   rumpty mcp install claude-code --scope project
   rumpty mcp install gemini --dry-run
-  rumpty mcp install codex --force`,
+  rumpty mcp install codex --force
+  rumpty mcp install cursor --api-key`,
 		Args:      cobra.ExactArgs(1),
 		ValidArgs: ids,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -192,6 +225,7 @@ func newMCPInstallCmd(rt *app.Runtime) *cobra.Command {
 	cmd.Flags().StringVar(&opts.scope, "scope", "", "Where to install: user or project (default depends on the client)")
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Show the change without writing anything")
 	cmd.Flags().BoolVar(&opts.force, "force", false, "Replace an existing rumpty entry that differs")
+	cmd.Flags().BoolVar(&opts.apiKey, "api-key", false, "Use an API key from $"+config.EnvToken+" instead of browser sign-in")
 	_ = cmd.RegisterFlagCompletionFunc("scope", cobra.FixedCompletions([]string{mcpScopeUser, mcpScopeProject}, cobra.ShellCompDirectiveNoFileComp))
 	return cmd
 }
@@ -208,8 +242,12 @@ func runMCPInstall(ctx context.Context, out, errOut io.Writer, id string, opts m
 	info := newMCPInfo()
 
 	if why, manual := mcpManualOnly[client.ID]; manual {
-		printMCPClient(out, &info, client)
-		return fmt.Errorf("%s; follow the steps above to set up %s by hand", why, client.Name)
+		printMCPClient(out, &info, &client, opts.apiKey)
+		reason := why[0]
+		if opts.apiKey {
+			reason = why[1]
+		}
+		return fmt.Errorf("%s; follow the steps above to set up %s by hand", reason, client.Name)
 	}
 
 	inst := mcpInstallers[client.ID]
@@ -229,7 +267,7 @@ func runMCPInstall(ctx context.Context, out, errOut io.Writer, id string, opts m
 	}
 
 	if client.ID == "claude-code" && scope == mcpScopeUser {
-		return installClaudeCodeUser(ctx, out, errOut, &info, client, opts)
+		return installClaudeCodeUser(ctx, out, errOut, &info, &client, &opts)
 	}
 
 	path, err := inst.path(scope)
@@ -241,7 +279,10 @@ func runMCPInstall(ctx context.Context, out, errOut io.Writer, id string, opts m
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	updated, change, err := inst.merge(old, opts.force)
+	updated, change, err := inst.merge(opts.apiKey)(old, opts.force)
+	if errors.Is(err, errMCPConflict) && !opts.apiKey {
+		return fmt.Errorf("%s already has a different rumpty server; rerun with --force to switch it to browser sign-in, or add --api-key to keep using an API key", path)
+	}
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
@@ -281,11 +322,26 @@ func runMCPInstall(ctx context.Context, out, errOut io.Writer, id string, opts m
 			fmt.Fprintf(out, "Note: the current directory isn't a git repository root. %s reads project config from the folder you open, so run this there.\n\n", client.Name)
 		}
 	}
-	printMCPInstallNext(out, &info, client)
+	printMCPInstallNext(out, &info, &client, opts.apiKey)
 	return nil
 }
 
-func printMCPInstallNext(w io.Writer, info *mcpInfo, c mcpClient) {
+// mcpSignInStep is what to do after install so the client signs in; each is
+// also part of the client's SignIn steps.
+var mcpSignInStep = map[string]string{
+	"claude-code": "run /mcp in Claude Code, pick rumpty and choose Authenticate.",
+	"cursor":      "open Cursor Settings, MCP, and log in to rumpty.",
+	"vscode":      "VS Code asks you to sign in when rumpty first starts.",
+	"gemini":      "run /mcp auth rumpty inside Gemini CLI.",
+	"codex":       "run codex mcp login rumpty.",
+}
+
+func printMCPInstallNext(w io.Writer, info *mcpInfo, c *mcpClient, apiKey bool) {
+	if !apiKey {
+		fmt.Fprintf(w, "Restart %s so it loads the server. To sign in, %s\n", c.Name, mcpSignInStep[c.ID])
+		fmt.Fprintf(w, "Your browser opens RumptyCloud, where you choose what the agent may do. %s\n", c.SignInCheck)
+		return
+	}
 	if c.ID == "vscode" {
 		fmt.Fprintf(w, "Create an API key at %s\nVS Code asks for it the first time it starts rumpty and stores it securely.\n", info.CreateKey)
 	} else {
@@ -294,16 +350,21 @@ func printMCPInstallNext(w io.Writer, info *mcpInfo, c mcpClient) {
 	fmt.Fprintf(w, "\nRestart %s so it loads the server. %s\n", c.Name, c.Check)
 }
 
-func claudeCodeUserArgs() []string {
-	return []string{"mcp", "add", "--transport", "http", "--scope", "user", mcpServerName, mcpURL,
-		"--header", "Authorization: Bearer " + mcpEnvRef}
+func claudeCodeUserArgs(apiKey bool) []string {
+	args := []string{"mcp", "add", "--transport", "http", "--scope", "user", mcpServerName, mcpURL}
+	if apiKey {
+		args = append(args, "--header", "Authorization: Bearer "+mcpEnvRef)
+	}
+	return args
 }
 
-func installClaudeCodeUser(ctx context.Context, out, errOut io.Writer, info *mcpInfo, client mcpClient, opts mcpInstallOptions) error {
-	add := claudeCodeUserArgs()
+func installClaudeCodeUser(ctx context.Context, out, errOut io.Writer, info *mcpInfo, client *mcpClient, opts *mcpInstallOptions) error {
+	add := claudeCodeUserArgs(opts.apiKey)
 	remove := []string{"mcp", "remove", "--scope", "user", mcpServerName}
-	shown := "claude mcp add --transport http --scope user " + mcpServerName + " " + mcpURL +
-		" \\\n  --header 'Authorization: Bearer " + mcpEnvRef + "'"
+	shown := "claude mcp add --transport http --scope user " + mcpServerName + " " + mcpURL
+	if opts.apiKey {
+		shown += " \\\n  --header 'Authorization: Bearer " + mcpEnvRef + "'"
+	}
 	printCmds := func() {
 		if opts.force {
 			fmt.Fprintf(out, "  claude %s\n", strings.Join(remove, " "))
@@ -315,7 +376,9 @@ func installClaudeCodeUser(ctx context.Context, out, errOut io.Writer, info *mcp
 	if opts.dryRun {
 		fmt.Fprintf(out, "Dry run: would run\n\n")
 		printCmds()
-		fmt.Fprintf(out, "\nThe single quotes keep %s unexpanded, so Claude Code reads the key when it starts.\n", mcpEnvRef)
+		if opts.apiKey {
+			fmt.Fprintf(out, "\nThe single quotes keep %s unexpanded, so Claude Code reads the key when it starts.\n", mcpEnvRef)
+		}
 		return nil
 	}
 	if err != nil {
@@ -336,7 +399,7 @@ func installClaudeCodeUser(ctx context.Context, out, errOut io.Writer, info *mcp
 		return fmt.Errorf("claude mcp add failed (%v); if rumpty already exists, rerun with --force to replace it", err)
 	}
 	fmt.Fprintf(out, "\nAdded rumpty to Claude Code (user scope).\n\n")
-	printMCPInstallNext(out, info, client)
+	printMCPInstallNext(out, info, client, opts.apiKey)
 	return nil
 }
 
@@ -345,7 +408,7 @@ var errMCPConflict = errors.New("it already has a different rumpty server; rerun
 // jsonServerMerge returns a merge that sets serversKey.rumpty to entry and, if
 // input is set, adds it to "inputs" unless an input with the same id exists.
 // Other keys keep their order and values; only whitespace is normalized.
-func jsonServerMerge(id, serversKey string, entry, input json.RawMessage) func([]byte, bool) ([]byte, mcpChange, error) {
+func jsonServerMerge(id, serversKey string, entry, input json.RawMessage) mcpMerge {
 	return func(old []byte, force bool) ([]byte, mcpChange, error) {
 		var top []jsonMember
 		if len(bytes.TrimSpace(old)) > 0 {
@@ -554,9 +617,15 @@ var (
 	codexSubRe    = regexp.MustCompile(`^\[\[?\s*mcp_servers\s*\.\s*("rumpty"|'rumpty'|rumpty)\s*\.`)
 )
 
-// mergeCodexTOML edits config.toml as text so comments and layout survive, then
+// codexMerge edits config.toml as text so comments and layout survive, then
 // parses the result to prove only [mcp_servers.rumpty] changed.
-func mergeCodexTOML(old []byte, force bool) ([]byte, mcpChange, error) {
+func codexMerge(codexEntry map[string]any, codexBlock string) mcpMerge {
+	return func(old []byte, force bool) ([]byte, mcpChange, error) {
+		return mergeCodexTOML(old, force, codexEntry, codexBlock)
+	}
+}
+
+func mergeCodexTOML(old []byte, force bool, codexEntry map[string]any, codexBlock string) ([]byte, mcpChange, error) {
 	before, err := decodeTOML(old)
 	if err != nil {
 		return nil, 0, err

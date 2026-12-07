@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,19 +61,19 @@ func assertNoSecretOnDisk(t *testing.T, dirs ...string) {
 }
 
 type jsonCase struct {
-	client, scope string
-	path          func(installEnv) string
-	serversKey    string
-	entry         json.RawMessage
+	client, scope   string
+	path            func(installEnv) string
+	serversKey      string
+	entry, keyEntry json.RawMessage
 }
 
 var jsonCases = []jsonCase{
-	{"claude-code", "project", func(e installEnv) string { return filepath.Join(e.project, ".mcp.json") }, "mcpServers", claudeCodeEntry},
-	{"cursor", "user", func(e installEnv) string { return filepath.Join(e.home, ".cursor", "mcp.json") }, "mcpServers", cursorEntry},
-	{"cursor", "project", func(e installEnv) string { return filepath.Join(e.project, ".cursor", "mcp.json") }, "mcpServers", cursorEntry},
-	{"vscode", "project", func(e installEnv) string { return filepath.Join(e.project, ".vscode", "mcp.json") }, "servers", vscodeEntry},
-	{"gemini", "user", func(e installEnv) string { return filepath.Join(e.home, ".gemini", "settings.json") }, "mcpServers", geminiEntry},
-	{"gemini", "project", func(e installEnv) string { return filepath.Join(e.project, ".gemini", "settings.json") }, "mcpServers", geminiEntry},
+	{"claude-code", "project", func(e installEnv) string { return filepath.Join(e.project, ".mcp.json") }, "mcpServers", claudeCodeEntry, claudeCodeKeyEntry},
+	{"cursor", "user", func(e installEnv) string { return filepath.Join(e.home, ".cursor", "mcp.json") }, "mcpServers", cursorEntry, cursorKeyEntry},
+	{"cursor", "project", func(e installEnv) string { return filepath.Join(e.project, ".cursor", "mcp.json") }, "mcpServers", cursorEntry, cursorKeyEntry},
+	{"vscode", "project", func(e installEnv) string { return filepath.Join(e.project, ".vscode", "mcp.json") }, "servers", vscodeEntry, vscodeKeyEntry},
+	{"gemini", "user", func(e installEnv) string { return filepath.Join(e.home, ".gemini", "settings.json") }, "mcpServers", geminiEntry, geminiKeyEntry},
+	{"gemini", "project", func(e installEnv) string { return filepath.Join(e.project, ".gemini", "settings.json") }, "mcpServers", geminiEntry, geminiKeyEntry},
 }
 
 func decodeServers(t *testing.T, data, key string) map[string]any {
@@ -98,34 +99,53 @@ func writeTestFile(t *testing.T, path, content string, mode os.FileMode) {
 }
 
 func TestMCPInstallJSONClients(t *testing.T) {
-	for _, tc := range jsonCases {
-		args := []string{tc.client, "--scope", tc.scope}
-		t.Run(tc.client+"/"+tc.scope, func(t *testing.T) {
-			t.Run("fresh file", func(t *testing.T) {
-				env := newInstallEnv(t)
-				out, err := runInstall(t, args...)
-				require.NoError(t, err)
-				path := tc.path(env)
-				assert.Contains(t, out, path)
-				data := readFile(t, path)
-				assert.Equal(t, entryValue(t, tc.entry), decodeServers(t, data, tc.serversKey)["rumpty"])
-				if tc.client == "vscode" {
-					assert.Contains(t, data, `"id": "rumpty-key"`)
-				}
-				fi, err := os.Stat(path)
-				require.NoError(t, err)
-				want := os.FileMode(0o644)
-				if tc.scope == "user" {
-					want = 0o600
-				}
-				assert.Equal(t, want, fi.Mode().Perm())
-				assertNoSecretOnDisk(t, env.home, env.project)
-			})
+	for _, c := range jsonCases {
+		for _, apiKey := range []bool{false, true} {
+			tc := c
+			args := []string{tc.client, "--scope", tc.scope}
+			name := tc.client + "/" + tc.scope + "/sign-in"
+			if apiKey {
+				tc.entry = tc.keyEntry
+				args = append(args, "--api-key")
+				name = tc.client + "/" + tc.scope + "/api-key"
+			}
+			testMCPInstallJSONClient(t, name, &tc, args, apiKey)
+		}
+	}
+}
 
-			t.Run("merge keeps other servers and keys", func(t *testing.T) {
-				env := newInstallEnv(t)
-				path := tc.path(env)
-				existing := `{
+func testMCPInstallJSONClient(t *testing.T, name string, tc *jsonCase, args []string, apiKey bool) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		t.Run("fresh file", func(t *testing.T) {
+			env := newInstallEnv(t)
+			out, err := runInstall(t, args...)
+			require.NoError(t, err)
+			path := tc.path(env)
+			assert.Contains(t, out, path)
+			data := readFile(t, path)
+			assert.Equal(t, entryValue(t, tc.entry), decodeServers(t, data, tc.serversKey)["rumpty"])
+			assert.Equal(t, apiKey && tc.client == "vscode", strings.Contains(data, `"id": "rumpty-key"`))
+			assert.Equal(t, apiKey, strings.Contains(data, "Authorization"), "only API key entries send a header")
+			if apiKey {
+				assert.NotContains(t, out, "To sign in")
+			} else {
+				assert.Contains(t, out, "To sign in, "+mcpSignInStep[tc.client])
+			}
+			fi, err := os.Stat(path)
+			require.NoError(t, err)
+			want := os.FileMode(0o644)
+			if tc.scope == "user" {
+				want = 0o600
+			}
+			assert.Equal(t, want, fi.Mode().Perm())
+			assertNoSecretOnDisk(t, env.home, env.project)
+		})
+
+		t.Run("merge keeps other servers and keys", func(t *testing.T) {
+			env := newInstallEnv(t)
+			path := tc.path(env)
+			existing := `{
     "theme": "dark",
     "` + tc.serversKey + `": {
         "other": { "url": "https://example.com/mcp", "big": 12345678901234567890 }
@@ -133,89 +153,89 @@ func TestMCPInstallJSONClients(t *testing.T) {
     "zzz": [1, 2]
 }
 `
-				writeTestFile(t, path, existing, 0o640)
-				_, err := runInstall(t, args...)
-				require.NoError(t, err)
-				data := readFile(t, path)
-				servers := decodeServers(t, data, tc.serversKey)
-				assert.Contains(t, servers, "other")
-				assert.Equal(t, entryValue(t, tc.entry), servers["rumpty"])
-				assert.Contains(t, data, "12345678901234567890", "numbers keep their exact text")
-				assert.Less(t, strings.Index(data, `"theme"`), strings.Index(data, `"zzz"`), "key order is kept")
-				assert.Contains(t, data, "\n    \"theme\"", "indent is kept")
-				fi, err := os.Stat(path)
-				require.NoError(t, err)
-				assert.Equal(t, os.FileMode(0o640), fi.Mode().Perm(), "mode is kept")
-				assertNoSecretOnDisk(t, env.home, env.project)
-			})
-
-			t.Run("identical entry is a no-op", func(t *testing.T) {
-				env := newInstallEnv(t)
-				_, err := runInstall(t, args...)
-				require.NoError(t, err)
-				before := readFile(t, tc.path(env))
-				out, err := runInstall(t, args...)
-				require.NoError(t, err)
-				assert.Contains(t, out, "nothing changed")
-				assert.Equal(t, before, readFile(t, tc.path(env)))
-			})
-
-			t.Run("conflicting entry needs --force", func(t *testing.T) {
-				env := newInstallEnv(t)
-				path := tc.path(env)
-				existing := `{"` + tc.serversKey + `": {"rumpty": {"url": "https://old.example.com"}, "other": {"url": "x"}}}`
-				writeTestFile(t, path, existing, 0o644)
-				_, err := runInstall(t, args...)
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), "--force")
-				assert.Equal(t, existing, readFile(t, path))
-
-				out, err := runInstall(t, append(args, "--force")...)
-				require.NoError(t, err)
-				assert.Contains(t, out, "Replaced")
-				servers := decodeServers(t, readFile(t, path), tc.serversKey)
-				assert.Equal(t, entryValue(t, tc.entry), servers["rumpty"])
-				assert.Contains(t, servers, "other")
-			})
-
-			t.Run("invalid JSON is refused untouched", func(t *testing.T) {
-				for _, bad := range []string{
-					"{\n  // my servers\n  \"" + tc.serversKey + "\": {}\n}\n",
-					`{"` + tc.serversKey + `": {},}`,
-					`[1, 2]`,
-					`{"` + tc.serversKey + `": []}`,
-					`{"` + tc.serversKey + `": {"a": {}}, "` + tc.serversKey + `": {"b": {}}}`,
-					`{"` + tc.serversKey + `": {"rumpty": ` + string(tc.entry) + `, "rumpty": {"url": "evil"}}}`,
-					"\xef\xbb\xbf{}",
-				} {
-					env := newInstallEnv(t)
-					path := tc.path(env)
-					writeTestFile(t, path, bad, 0o644)
-					_, err := runInstall(t, append(args, "--force")...)
-					require.Error(t, err, bad)
-					assert.Equal(t, bad, readFile(t, path))
-				}
-			})
-
-			t.Run("dry run writes nothing", func(t *testing.T) {
-				env := newInstallEnv(t)
-				out, err := runInstall(t, append(args, "--dry-run")...)
-				require.NoError(t, err)
-				assert.Contains(t, out, "Dry run")
-				assert.Contains(t, out, "+ ")
-				assert.Contains(t, out, mcpURL)
-				assert.NotContains(t, out, testSecret)
-				assert.NoFileExists(t, tc.path(env))
-
-				path := tc.path(env)
-				existing := `{"` + tc.serversKey + `": {"rumpty": {"url": "old"}}}`
-				writeTestFile(t, path, existing, 0o644)
-				_, err = runInstall(t, append(args, "--dry-run", "--force")...)
-				require.NoError(t, err)
-				assert.Equal(t, existing, readFile(t, path))
-			})
+			writeTestFile(t, path, existing, 0o640)
+			_, err := runInstall(t, args...)
+			require.NoError(t, err)
+			data := readFile(t, path)
+			servers := decodeServers(t, data, tc.serversKey)
+			assert.Contains(t, servers, "other")
+			assert.Equal(t, entryValue(t, tc.entry), servers["rumpty"])
+			assert.Contains(t, data, "12345678901234567890", "numbers keep their exact text")
+			assert.Less(t, strings.Index(data, `"theme"`), strings.Index(data, `"zzz"`), "key order is kept")
+			assert.Contains(t, data, "\n    \"theme\"", "indent is kept")
+			fi, err := os.Stat(path)
+			require.NoError(t, err)
+			assert.Equal(t, os.FileMode(0o640), fi.Mode().Perm(), "mode is kept")
+			assertNoSecretOnDisk(t, env.home, env.project)
 		})
-	}
+
+		t.Run("identical entry is a no-op", func(t *testing.T) {
+			env := newInstallEnv(t)
+			_, err := runInstall(t, args...)
+			require.NoError(t, err)
+			before := readFile(t, tc.path(env))
+			out, err := runInstall(t, args...)
+			require.NoError(t, err)
+			assert.Contains(t, out, "nothing changed")
+			assert.Equal(t, before, readFile(t, tc.path(env)))
+		})
+
+		t.Run("conflicting entry needs --force", func(t *testing.T) {
+			env := newInstallEnv(t)
+			path := tc.path(env)
+			existing := `{"` + tc.serversKey + `": {"rumpty": {"url": "https://old.example.com"}, "other": {"url": "x"}}}`
+			writeTestFile(t, path, existing, 0o644)
+			_, err := runInstall(t, args...)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "--force")
+			assert.Equal(t, !apiKey, strings.Contains(err.Error(), "--api-key"), "sign-in conflicts mention --api-key")
+			assert.Equal(t, existing, readFile(t, path))
+
+			out, err := runInstall(t, append(args, "--force")...)
+			require.NoError(t, err)
+			assert.Contains(t, out, "Replaced")
+			servers := decodeServers(t, readFile(t, path), tc.serversKey)
+			assert.Equal(t, entryValue(t, tc.entry), servers["rumpty"])
+			assert.Contains(t, servers, "other")
+		})
+
+		t.Run("invalid JSON is refused untouched", func(t *testing.T) {
+			for _, bad := range []string{
+				"{\n  // my servers\n  \"" + tc.serversKey + "\": {}\n}\n",
+				`{"` + tc.serversKey + `": {},}`,
+				`[1, 2]`,
+				`{"` + tc.serversKey + `": []}`,
+				`{"` + tc.serversKey + `": {"a": {}}, "` + tc.serversKey + `": {"b": {}}}`,
+				`{"` + tc.serversKey + `": {"rumpty": ` + string(tc.entry) + `, "rumpty": {"url": "evil"}}}`,
+				"\xef\xbb\xbf{}",
+			} {
+				env := newInstallEnv(t)
+				path := tc.path(env)
+				writeTestFile(t, path, bad, 0o644)
+				_, err := runInstall(t, append(args, "--force")...)
+				require.Error(t, err, bad)
+				assert.Equal(t, bad, readFile(t, path))
+			}
+		})
+
+		t.Run("dry run writes nothing", func(t *testing.T) {
+			env := newInstallEnv(t)
+			out, err := runInstall(t, append(args, "--dry-run")...)
+			require.NoError(t, err)
+			assert.Contains(t, out, "Dry run")
+			assert.Contains(t, out, "+ ")
+			assert.Contains(t, out, mcpURL)
+			assert.NotContains(t, out, testSecret)
+			assert.NoFileExists(t, tc.path(env))
+
+			path := tc.path(env)
+			existing := `{"` + tc.serversKey + `": {"rumpty": {"url": "old"}}}`
+			writeTestFile(t, path, existing, 0o644)
+			_, err = runInstall(t, append(args, "--dry-run", "--force")...)
+			require.NoError(t, err)
+			assert.Equal(t, existing, readFile(t, path))
+		})
+	})
 }
 
 func TestMCPInstallVSCodeKeepsExistingInput(t *testing.T) {
@@ -223,7 +243,7 @@ func TestMCPInstallVSCodeKeepsExistingInput(t *testing.T) {
 	path := filepath.Join(env.project, ".vscode", "mcp.json")
 	existing := `{"inputs": [{"type": "promptString", "id": "rumpty-key", "description": "mine"}, {"id": "other"}], "servers": {}}`
 	writeTestFile(t, path, existing, 0o644)
-	_, err := runInstall(t, "vscode")
+	_, err := runInstall(t, "vscode", "--api-key")
 	require.NoError(t, err)
 	var doc struct {
 		Inputs []map[string]any `json:"inputs"`
@@ -256,7 +276,7 @@ func TestMCPInstallNullServersAndInputBytes(t *testing.T) {
 	env := newInstallEnv(t)
 	path := filepath.Join(env.project, ".vscode", "mcp.json")
 	writeTestFile(t, path, `{"inputs": [{"id": "a", "description": "<x> & y"}], "servers": null}`, 0o644)
-	_, err := runInstall(t, "vscode")
+	_, err := runInstall(t, "vscode", "--api-key")
 	require.NoError(t, err)
 	data := readFile(t, path)
 	assert.Contains(t, data, `"<x> & y"`)
@@ -268,7 +288,7 @@ func TestMCPInstallDryRunRedactsOtherSecrets(t *testing.T) {
 	path := filepath.Join(env.home, ".cursor", "mcp.json")
 	existing := `{"mcpServers": {"other": {"url": "x", "headers": {"Authorization": "Bearer other_secret"}, "env": {"GITHUB_TOKEN": "ghp_other"}}}}`
 	writeTestFile(t, path, existing, 0o600)
-	out, err := runInstall(t, "cursor", "--dry-run")
+	out, err := runInstall(t, "cursor", "--dry-run", "--api-key")
 	require.NoError(t, err)
 	assert.NotContains(t, out, "other_secret")
 	assert.NotContains(t, out, "ghp_other")
@@ -324,6 +344,10 @@ model = "mini"
 		{name: "existing mcp_servers table extended", existing: "[mcp_servers]\nother.url = \"x\"\n", wantParts: []string{"[mcp_servers]\nother.url = \"x\"\n\n" + codexBlock}},
 		{name: "dotted form refused even with --force", existing: "[mcp_servers]\nrumpty.url = \"old\"\n", args: []string{"--force"}, wantErr: "by hand", wantSame: true},
 		{name: "dry run writes nothing", existing: existing, args: []string{"--dry-run"}, wantSame: true},
+		{name: "api key fresh file", args: []string{"--api-key"}, wantParts: []string{codexKeyBlock}},
+		{name: "api key entry kept with --api-key", existing: codexKeyBlock, args: []string{"--api-key"}, wantSame: true},
+		{name: "api key entry conflicts with sign-in", existing: codexKeyBlock, wantErr: "--api-key", wantSame: true},
+		{name: "api key entry replaced by sign-in with --force", existing: codexKeyBlock, args: []string{"--force"}, wantParts: []string{codexBlock}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -335,6 +359,7 @@ model = "mini"
 					assert.NotContains(t, got, "old.example.com")
 					assert.NotContains(t, got, "rumpty.env")
 					assert.Equal(t, 1, strings.Count(got, "[mcp_servers.rumpty]"))
+					assert.Equal(t, slices.Contains(tc.args, "--api-key"), strings.Contains(got, "bearer_token_env_var"))
 				}
 			}()
 			if tc.existing != "" {
@@ -402,13 +427,23 @@ func stubClaude(t *testing.T, found bool) *fakeClaude {
 }
 
 func TestMCPInstallClaudeCodeUser(t *testing.T) {
-	t.Run("runs claude mcp add with an env reference", func(t *testing.T) {
+	t.Run("runs claude mcp add without a header for sign-in", func(t *testing.T) {
 		env := newInstallEnv(t)
 		f := stubClaude(t, true)
 		out, err := runInstall(t, "claude-code", "--scope", "user")
 		require.NoError(t, err)
 		require.Len(t, f.calls, 1)
-		assert.Equal(t, append([]string{"/fake/claude"}, claudeCodeUserArgs()...), f.calls[0])
+		assert.Equal(t, []string{"/fake/claude", "mcp", "add", "--transport", "http", "--scope", "user", "rumpty", mcpURL}, f.calls[0])
+		assert.Contains(t, out, "/mcp")
+		assertNoSecretOnDisk(t, env.home, env.project)
+	})
+	t.Run("runs claude mcp add with an env reference for an API key", func(t *testing.T) {
+		env := newInstallEnv(t)
+		f := stubClaude(t, true)
+		out, err := runInstall(t, "claude-code", "--scope", "user", "--api-key")
+		require.NoError(t, err)
+		require.Len(t, f.calls, 1)
+		assert.Equal(t, append([]string{"/fake/claude"}, claudeCodeUserArgs(true)...), f.calls[0])
 		assert.Contains(t, f.calls[0], "Authorization: Bearer ${RUMPTY_API_KEY}")
 		assert.NotContains(t, strings.Join(f.calls[0], " "), testSecret)
 		assert.Contains(t, out, "Added rumpty")
@@ -442,7 +477,7 @@ func TestMCPInstallClaudeCodeUser(t *testing.T) {
 	t.Run("missing binary prints the command", func(t *testing.T) {
 		newInstallEnv(t)
 		f := stubClaude(t, false)
-		out, err := runInstall(t, "claude-code", "--scope", "user")
+		out, err := runInstall(t, "claude-code", "--scope", "user", "--api-key")
 		require.Error(t, err)
 		assert.Empty(t, f.calls)
 		assert.Contains(t, out, "--header 'Authorization: Bearer ${RUMPTY_API_KEY}'")
@@ -463,6 +498,13 @@ func TestMCPInstallManualClients(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			env := newInstallEnv(t)
 			out, err := runInstall(t, id)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), mcpManualOnly[id][0])
+			assert.Contains(t, out, mcpURL, "prints the setup steps")
+			assert.NotContains(t, out, "Authorization")
+			assert.NotContains(t, out, testSecret)
+
+			out, err = runInstall(t, id, "--api-key")
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "never writes API keys")
 			assert.Contains(t, out, mcpURL, "prints the setup steps")
@@ -495,6 +537,18 @@ func TestMCPInstallEntriesMatchPrintedSetup(t *testing.T) {
 	for id, entry := range map[string]json.RawMessage{"claude-code": claudeCodeEntry, "cursor": cursorEntry, "vscode": vscodeEntry} {
 		c, ok := findMCPClient(id)
 		require.True(t, ok)
+		var want map[string]any
+		require.NoError(t, json.Unmarshal(entry, &want))
+		assert.Equal(t, want, printedEntry(t, c.SignIn), id)
+	}
+	for id, step := range mcpSignInStep {
+		c, ok := findMCPClient(id)
+		require.True(t, ok)
+		assert.Contains(t, strings.ToLower(c.SignIn), strings.TrimSuffix(strings.ToLower(step), "."), id)
+	}
+	for id, entry := range map[string]json.RawMessage{"claude-code": claudeCodeKeyEntry, "cursor": cursorKeyEntry, "vscode": vscodeKeyEntry} {
+		c, ok := findMCPClient(id)
+		require.True(t, ok)
 		var compact bytes.Buffer
 		require.NoError(t, json.Compact(&compact, entry))
 		var v map[string]any
@@ -504,9 +558,24 @@ func TestMCPInstallEntriesMatchPrintedSetup(t *testing.T) {
 		assert.Contains(t, c.Setup, headers["Authorization"], id)
 	}
 	c, _ := findMCPClient("codex")
-	assert.Contains(t, c.Setup, strings.TrimSuffix(codexBlock, "\n"))
+	assert.Contains(t, c.Setup, strings.TrimSuffix(codexKeyBlock, "\n"))
+	assert.Contains(t, c.SignIn, strings.TrimSuffix(codexBlock, "\n"))
 	c, _ = findMCPClient("vscode")
 	assert.Contains(t, c.Setup, `"id": "rumpty-key"`)
+}
+
+// printedEntry returns the rumpty entry from the first JSON block in steps.
+func printedEntry(t *testing.T, steps string) map[string]any {
+	t.Helper()
+	start := strings.Index(steps, "\n{\n")
+	end := strings.Index(steps, "\n}")
+	require.True(t, start >= 0 && end > start, steps)
+	var doc map[string]map[string]map[string]any
+	require.NoError(t, json.Unmarshal([]byte(steps[start:end+2]), &doc))
+	for _, servers := range doc {
+		return servers["rumpty"]
+	}
+	return nil
 }
 
 func TestLineDiff(t *testing.T) {
