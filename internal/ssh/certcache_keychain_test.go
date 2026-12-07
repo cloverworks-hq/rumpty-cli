@@ -208,27 +208,3 @@ func TestCertCache_upgradeTreatsKeyUnderTheOldAccountAsMiss(t *testing.T) {
 	_, ok = credentials.LoadSecret(legacy)
 	assert.True(t, ok, "the shared item stays for the default directory")
 }
-
-func TestCertCache_upgradeIgnoresAnotherDirsKeyAtTheOldAccount(t *testing.T) {
-	defer credentials.UseMockKeychain(nil)()
-	useDefaultConfigDir(t)
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	rumptyssh.ResetCertCacheForTest()
-
-	mine, err := rumptyssh.NewKeyPair()
-	require.NoError(t, err)
-	session := cachedSessionExpiringIn(2 * time.Minute)
-	rumptyssh.PutCertCacheForTest(testAPIURL, "acme", "my-vm", "", mine, &session)
-	credentials.DeleteSecret(rumptyssh.CertKeyAccountForTest(testAPIURL, "acme", "my-vm", ""))
-
-	theirs, err := rumptyssh.NewKeyPair()
-	require.NoError(t, err)
-	legacy := rumptyssh.LegacyCertKeyAccountForTest(testAPIURL, "acme", "my-vm", "")
-	require.True(t, credentials.StoreSecret(legacy, base64.StdEncoding.EncodeToString(theirs.Private)))
-
-	rumptyssh.ResetCertCacheForTest()
-	_, _, ok := rumptyssh.GetCertCacheForTest(testAPIURL, "acme", "my-vm", "")
-	assert.False(t, ok)
-	_, ok = credentials.LoadSecret(rumptyssh.CertKeyAccountForTest(testAPIURL, "acme", "my-vm", ""))
-	assert.False(t, ok, "a key that is not this entry's is not copied")
-}

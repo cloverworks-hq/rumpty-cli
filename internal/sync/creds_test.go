@@ -216,6 +216,7 @@ func TestBucketKey_upgradeWithNothingToCopyNeverBorrowsTheMainSecret(t *testing.
 
 func TestBucketKey_upgradeRetriesAfterAKeychainErrorThatIsNotNotFound(t *testing.T) {
 	restore := credentials.UseMockKeychain(errors.New("user denied keychain access"))
+	t.Cleanup(restore)
 	useDefaultConfigDir(t)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	writeKeysForTest(t, `{"b1":{"access_key_id":"AK1","secret_in_keychain":true,"endpoint":"https://s3.example","bucket":"backups"}}`)

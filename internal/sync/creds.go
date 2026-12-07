@@ -66,8 +66,9 @@ func loadBucketKey(bucketUID string) (BucketKey, bool) {
 			// later key saved by another directory isn't picked up here.
 			recordBucketKeyAccount(keys, bucketUID, &key, account)
 		}
-		// Any other error (a denied or timed-out keychain prompt) leaves the
-		// entry as it is, so the copy is tried again next time.
+		// Any other error (a denied or timed-out keychain prompt) records
+		// nothing, so a failed read is never saved as "no secret". The caller
+		// may still mint a new key for this run.
 	case key.SecretAccessKey != "" && credentials.KeychainAvailable():
 		// Move a secret saved by an older version into the keychain.
 		_ = saveBucketKey(bucketUID, &key)
