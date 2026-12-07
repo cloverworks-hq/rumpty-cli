@@ -73,3 +73,7 @@ func CertKeyAccountForTest(apiURL, workspace, vmSlug, guestUser string) string {
 }
 
 func CertStorePathForTest() (string, error) { return certStorePath() }
+
+func LegacyCertKeyAccountForTest(apiURL, workspace, vmSlug, guestUser string) string {
+	return legacyCertKeyAccount(apiURL, workspace, vmSlug, guestUser)
+}

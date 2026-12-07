@@ -55,9 +55,16 @@ func certCacheKey(apiURL, workspace, vmSlug, guestUser string) string {
 	return apiURL + "\x00" + workspace + "\x00" + vmSlug + "\x00" + guestUser
 }
 
-func certKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
+// legacyCertKeyAccount is the account every config directory used before
+// keys were kept per directory.
+func legacyCertKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
 	sum := sha256.Sum256([]byte(certCacheKey(apiURL, workspace, vmSlug, guestUser)))
 	return "ssh-key:" + hex.EncodeToString(sum[:12])
+}
+
+// certKeyAccount is the keychain account for this config directory's key.
+func certKeyAccount(apiURL, workspace, vmSlug, guestUser string) string {
+	return credentials.ScopedAccount(legacyCertKeyAccount(apiURL, workspace, vmSlug, guestUser))
 }
 
 func (e *certStoreEntry) account() string {
@@ -180,6 +187,9 @@ func loadCertStoreEntry(apiURL, workspace, vmSlug, guestUser string) (cachedSess
 
 	privateB64 := match.PrivateKeyB64
 	if match.KeyInKeychain {
+		// Only this directory's own key is used. A key saved under the old
+		// shared account is a cache miss, so a new short-lived certificate is
+		// issued instead.
 		privateB64, _ = credentials.LoadSecret(match.account())
 	}
 	key, err := decodeStoredKeyPair(privateB64, match.PublicKeyB64)
