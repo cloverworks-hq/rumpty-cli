@@ -10,13 +10,13 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
-var memberRoles = map[string]bool{"admin": true, "developer": true, "viewer": true}
+var memberRoles = map[string]bool{"admin": true, "developer": true, "viewer": true, "billing": true}
 
 // Invite emails an invitation to join the workspace.
 func Invite(ctx context.Context, rt *app.Runtime, wsRef, email, role string) error {
 	role = strings.ToLower(strings.TrimSpace(role))
 	if !memberRoles[role] {
-		return fmt.Errorf("role must be admin, developer or viewer, got %q", role)
+		return fmt.Errorf("role must be admin, developer, viewer or billing, got %q", role)
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {

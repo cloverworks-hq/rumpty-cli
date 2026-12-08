@@ -124,7 +124,7 @@ func newWSInviteCmd(rt *app.Runtime) *cobra.Command {
 			return workspace.Invite(cmd.Context(), rt, args[0], args[1], role)
 		},
 	}
-	cmd.Flags().StringVar(&role, "role", "developer", "Role the invitee gets when they accept: admin, developer or viewer")
+	cmd.Flags().StringVar(&role, "role", "developer", "Role the invitee gets when they accept: admin, developer, viewer or billing. Only the owner can invite someone as billing")
 	return cmd
 }
 
@@ -151,7 +151,7 @@ func newWSRoleCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "role <workspace> <member> <role>",
 		Short:   "Change a member's role",
-		Long:    "Change a member's role to admin, developer or viewer. The new permissions apply to their next request.",
+		Long:    "Change a member's role to admin, developer, viewer or billing. The new permissions apply to their next request.\n\nThe billing role can see what the workspace costs and pay the owner's bill, and nothing else. Only the owner can give or change it.",
 		Example: `  rumpty ws role prod-team ada@example.com viewer`,
 		Args:    cobra.ExactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {

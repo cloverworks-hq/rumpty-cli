@@ -91,11 +91,11 @@ func RmMember(ctx context.Context, rt *app.Runtime, wsRef, ref string, yes bool)
 	return nil
 }
 
-// SetRole changes a member's role to admin, developer or viewer.
+// SetRole changes a member's role to admin, developer, viewer or billing.
 func SetRole(ctx context.Context, rt *app.Runtime, wsRef, ref, role string) error {
 	role = strings.ToLower(strings.TrimSpace(role))
 	if !memberRoles[role] {
-		return fmt.Errorf("role must be admin, developer or viewer, got %q", role)
+		return fmt.Errorf("role must be admin, developer, viewer or billing, got %q", role)
 	}
 
 	w := rt.ErrOut()

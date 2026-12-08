@@ -47,6 +47,21 @@ func TestInvite_reportsTheInvitation(t *testing.T) {
 	assert.Contains(t, out.String(), "Invited ada@example.com as developer")
 }
 
+func TestInvite_acceptsBillingRole(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	mock := mocks.NewMockClientAPI(ctrl)
+	mock.EXPECT().ListWorkspaces(gomock.Any()).Return([]api.Workspace{testWorkspace()}, nil)
+	mock.EXPECT().InviteWorkspaceMember(gomock.Any(), "ws-1", "prod-team", api.InviteWorkspaceMemberRequest{
+		Email: "finance@example.com",
+		Role:  "billing",
+	}).Return(api.WorkspaceInvitation{UID: "inv-2", Email: "finance@example.com", Role: "billing", ExpiresAt: "2026-11-26T03:00:00Z"}, nil)
+
+	rt, out := newWSRuntime(t, mock)
+
+	require.NoError(t, workspace.Invite(context.Background(), rt, "prod-team", "Finance@Example.com", "Billing"))
+	assert.Contains(t, out.String(), "as billing")
+}
+
 func TestInvite_rejectsUnknownRole(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	mock := mocks.NewMockClientAPI(ctrl)
@@ -54,5 +69,5 @@ func TestInvite_rejectsUnknownRole(t *testing.T) {
 
 	err := workspace.Invite(context.Background(), rt, "prod-team", "ada@example.com", "root")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "admin, developer or viewer")
+	assert.Contains(t, err.Error(), "admin, developer, viewer or billing")
 }
