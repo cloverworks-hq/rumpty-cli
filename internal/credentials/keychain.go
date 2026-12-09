@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -11,7 +12,8 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// EnvNoKeychain set to any value keeps secrets in files instead of the OS keychain.
+// EnvNoKeychain keeps secrets in files instead of the OS keychain when set to
+// 1, true, yes or on. Any other value leaves the keychain enabled.
 const EnvNoKeychain = "RUMPTY_NO_KEYCHAIN"
 
 const (
@@ -29,9 +31,19 @@ var keychainEnabled = !testing.Testing()
 // command doesn't wait on it again.
 var keychainHung atomic.Bool
 
+// keychainDisabledByEnv reports whether EnvNoKeychain is set to a true value.
+func keychainDisabledByEnv() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(EnvNoKeychain))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
 // KeychainAvailable reports whether secrets go to the OS keychain.
 func KeychainAvailable() bool {
-	return keychainEnabled && os.Getenv(EnvNoKeychain) == "" && !keychainHung.Load()
+	return keychainEnabled && !keychainDisabledByEnv() && !keychainHung.Load()
 }
 
 func keychainOn() bool { return KeychainAvailable() }

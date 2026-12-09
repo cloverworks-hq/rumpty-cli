@@ -312,3 +312,32 @@ func TestLoad_newFileWithKeychainTurnedOffIsLoggedOut(t *testing.T) {
 	assert.Empty(t, creds.Token)
 	assert.Equal(t, "https://api.example", creds.APIURL)
 }
+
+func TestKeychainAvailable_ValuesOptOut(t *testing.T) {
+	defer credentials.UseMockKeychain(nil)()
+
+	cases := []struct {
+		value string
+		want  bool
+	}{
+		{"", true},
+		{"0", true},
+		{"false", true},
+		{"FALSE", true},
+		{"no", true},
+		{"off", true},
+		{"invalid", true},
+		{"1", false},
+		{"true", false},
+		{"TRUE", false},
+		{"yes", false},
+		{"on", false},
+		{" On ", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv(credentials.EnvNoKeychain, tc.value)
+			assert.Equal(t, tc.want, credentials.KeychainAvailable())
+		})
+	}
+}
