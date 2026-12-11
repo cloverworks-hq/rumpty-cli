@@ -34,6 +34,25 @@ func TestParseEnvPairs(t *testing.T) {
 	assert.Equal(t, []string{"EMPTY", "QUOTED_EMPTY"}, skipped)
 }
 
+func TestDotenvValue_quotedWithComment(t *testing.T) {
+	for raw, want := range map[string]string{
+		// Quotes in the comment are not part of the value.
+		`'abc123' # don't share`:       "abc123",
+		`"abc123" # the "prod" key`:    "abc123",
+		"'abc123'\t# don't share":      "abc123",
+		`"" # set "later"`:             "",
+		`"say \" #1" # the "prod" key`: `say " #1`,
+		`"C:\\" # the "temp" folder`:   `C:\`,
+		// Quotes inside the value are still kept.
+		`"{"color":"#fff"}"`:            `{"color":"#fff"}`,
+		`'it's fine'`:                   "it's fine",
+		`"abc123"#no space before this`: "abc123",
+		`'a # b' # don't cut inside`:    "a # b",
+	} {
+		assert.Equal(t, want, dotenvValue(raw), "input: %s", raw)
+	}
+}
+
 func TestParseEnvPairs_errorsNeverShowValues(t *testing.T) {
 	const secret = "not-a-real-value-x"
 	for _, tc := range []struct {

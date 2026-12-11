@@ -162,7 +162,7 @@ func ParseEnvPairs(args []string, in io.Reader) (pairs []api.SetDeploymentEnvVar
 func dotenvValue(raw string) string {
 	v := strings.TrimSpace(raw)
 	if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') {
-		if end := strings.LastIndexByte(v, v[0]); end > 0 {
+		if end := closingQuote(v); end > 0 {
 			inner := v[1:end]
 			if v[0] == '"' {
 				inner = strings.NewReplacer(`\n`, "\n", `\"`, `"`, `\\`, `\`).Replace(inner)
@@ -174,6 +174,29 @@ func dotenvValue(raw string) string {
 		v = strings.TrimSpace(v[:i])
 	}
 	return v
+}
+
+// closingQuote returns the index of the quote that ends v, which starts with
+// one. A quote followed by a space and # ends the value, so quotes in the
+// comment are ignored; otherwise it is the last one, so a value may hold quotes.
+func closingQuote(v string) int {
+	quote := v[0]
+	escaped := false
+	for i := 1; i < len(v); i++ {
+		switch {
+		case escaped:
+			escaped = false
+		case v[i] == '\\' && quote == '"':
+			escaped = true
+		case v[i] == quote:
+			rest := v[i+1:]
+			comment := strings.TrimLeft(rest, " \t")
+			if comment != rest && strings.HasPrefix(comment, "#") {
+				return i
+			}
+		}
+	}
+	return strings.LastIndexByte(v, quote)
 }
 
 // EnvSet saves variables and, when apply is set, makes them live.
