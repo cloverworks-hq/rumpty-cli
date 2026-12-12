@@ -235,3 +235,41 @@ func TestClient_ListVMs_empty(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
+
+func TestClient_ResizeVM(t *testing.T) {
+	t.Parallel()
+
+	var workspace, idempotency string
+	var body map[string]any
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/vms/vm-uid-7/resize", r.URL.Path)
+		assert.Equal(t, http.MethodPost, r.Method)
+		workspace = r.Header.Get("X-Workspace-Slug")
+		idempotency = r.Header.Get("X-Idempotency")
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		writeJSON(t, w, http.StatusAccepted, apiEnvelope(true, "vm resize queued", "", map[string]any{
+			"operation_id": "op-3", "vm_uid": "vm-uid-7", "action": "resize", "status": "queued", "vm_status": "provisioning",
+		}))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").ResizeVM(context.Background(), "acme", "vm-uid-7", "medium", "idem-3")
+	require.NoError(t, err)
+	assert.Equal(t, "acme", workspace)
+	assert.Equal(t, "idem-3", idempotency)
+	assert.Equal(t, map[string]any{"plan_slug": "medium"}, body)
+	assert.Equal(t, "op-3", got.OperationID)
+}
+
+func TestClient_ResizeVM_errorShowsServerMessage(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, http.StatusConflict, apiEnvelope(false, "vm is not available for this action", "", nil))
+	}))
+
+	_, err := api.NewClient(srv.URL, "tok").ResizeVM(context.Background(), "acme", "vm-uid-7", "medium", "idem-3")
+	var apiErr *api.Error
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusConflict, apiErr.StatusCode)
+	assert.Equal(t, "vm is not available for this action", err.Error())
+}
