@@ -69,7 +69,10 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 		return err
 	}
 
-	if vmHasTargetStatus(action, &target) {
+	if action == "reboot" && vmDisplayStatus(&target) != "running" {
+		return fmt.Errorf("%s is %s; start it with: rumpty vm start %s", target.Slug, vmDisplayStatus(&target), target.Slug)
+	}
+	if action != "reboot" && vmHasTargetStatus(action, &target) {
 		spin.Stop()
 		fmt.Fprintln(w, term.Muted(w, fmt.Sprintf("%s is already %s", target.Slug, vmDisplayStatus(&target))))
 		return nil
@@ -90,6 +93,11 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 		return err
 	}
 
+	if action == "reboot" && strings.TrimSpace(result.OperationID) == "" {
+		spin.Stop()
+		fmt.Fprintln(w, term.Success(w, "Reboot requested for "+target.Slug))
+		return nil
+	}
 	if err := WaitForLifecycle(ctx, rt, &target, action, result.OperationID, spin); err != nil {
 		return err
 	}

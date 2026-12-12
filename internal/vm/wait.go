@@ -23,7 +23,7 @@ func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 	if action == "create" {
 		name = target.Name
 	} else {
-		if lifecycleReached(ctx, rt, target.Slug, action) {
+		if action != "reboot" && lifecycleReached(ctx, rt, target.Slug, action) {
 			return nil
 		}
 		spin.Update(waitLabel(action, name))
