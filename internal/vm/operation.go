@@ -58,7 +58,7 @@ func confirmTypedName(in io.Reader, w io.Writer, slug string) error {
 	return nil
 }
 
-func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn lifecycleFunc, confirm func(*api.VM) error) error {
+func runLifecycle(ctx context.Context, rt *app.Runtime, ref string, action lifecycleAction, fn lifecycleFunc, confirm func(*api.VM) error) error {
 	w := rt.ErrOut()
 	started := time.Now()
 	spin := term.StartSpinner(w, "Finding "+ref)
@@ -69,33 +69,33 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 		return err
 	}
 
-	if action == actionReboot && vmDisplayStatus(&target) != api.VMStatusRunning {
-		return fmt.Errorf("%s is %s; start it with: rumpty vm start %s", target.Slug, vmDisplayStatus(&target), target.Slug)
+	if err := action.checkReady(&target); err != nil {
+		return err
 	}
-	if action != actionReboot && vmHasTargetStatus(action, &target) {
+	if action.alreadyDone(&target) {
 		spin.Stop()
 		fmt.Fprintln(w, term.Muted(w, fmt.Sprintf("%s is already %s", target.Slug, vmDisplayStatus(&target))))
 		return nil
 	}
 
+	label := action.progressLabel(target.Slug)
 	if confirm != nil {
 		spin.Stop()
 		if err := confirm(&target); err != nil {
 			return err
 		}
-		spin = term.StartSpinner(w, actionLabel(action, target.Slug))
-	} else {
-		spin.Update(actionLabel(action, target.Slug))
+		spin = term.StartSpinner(w, label)
 	}
+	spin.Update(label)
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	result, err := fn(ctx, workspace, target.UID, api.NewIdempotencyKey())
 	if err != nil {
 		return err
 	}
 
-	if action == actionReboot && strings.TrimSpace(result.OperationID) == "" {
+	if action.requested != "" && strings.TrimSpace(result.OperationID) == "" {
 		spin.Stop()
-		fmt.Fprintln(w, term.Success(w, "Reboot requested for "+target.Slug))
+		fmt.Fprintln(w, term.Success(w, fmt.Sprintf(action.requested, target.Slug)))
 		return nil
 	}
 	if err := WaitForLifecycle(ctx, rt, &target, action, result.OperationID, spin); err != nil {
@@ -103,6 +103,6 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 	}
 	spin.Stop()
 
-	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("%s %s", doneLabel(action, target.Slug), term.Muted(w, "("+term.Elapsed(time.Since(started))+")"))))
+	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("%s %s", action.doneLabel(target.Slug), term.Muted(w, "("+term.Elapsed(time.Since(started))+")"))))
 	return nil
 }

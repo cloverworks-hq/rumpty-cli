@@ -35,7 +35,7 @@ func Create(ctx context.Context, rt *app.Runtime, req *api.CreateVMRequest, wait
 		return nil
 	}
 
-	spin := term.StartSpinner(rt.ErrOut(), waitLabel(actionCreate, req.Name))
+	spin := term.StartSpinner(rt.ErrOut(), actionCreate.waitLabel(req.Name))
 	defer spin.Stop()
 	target := api.VM{UID: result.VMUID, Name: req.Name}
 	if err := WaitForLifecycle(ctx, rt, &target, actionCreate, result.OperationID, spin); err != nil {

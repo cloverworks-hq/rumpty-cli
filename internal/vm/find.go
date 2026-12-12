@@ -2,12 +2,27 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
 )
+
+type notFoundError struct {
+	ref       string
+	workspace string
+}
+
+func (e notFoundError) Error() string {
+	return fmt.Sprintf("vm %q not found in workspace %s", e.ref, e.workspace)
+}
+
+func isNotFound(err error) bool {
+	var nf notFoundError
+	return errors.As(err, &nf)
+}
 
 func Find(ctx context.Context, rt *app.Runtime, ref string) (api.VM, error) {
 	ref = strings.TrimSpace(ref)
@@ -26,5 +41,5 @@ func Find(ctx context.Context, rt *app.Runtime, ref string) (api.VM, error) {
 			return vms[i], nil
 		}
 	}
-	return api.VM{}, fmt.Errorf("vm %q not found in workspace %s", ref, workspace)
+	return api.VM{}, notFoundError{ref: ref, workspace: workspace}
 }

@@ -2,6 +2,7 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -16,34 +17,23 @@ const (
 	lifecyclePollTimeout  = 10 * time.Minute
 )
 
-const (
-	actionCreate = "create"
-	actionStart  = "start"
-	actionStop   = "stop"
-	actionReboot = "reboot"
-	actionDelete = "delete"
-)
-
 // WaitForLifecycle polls until the action has taken effect, showing progress
 // on spin.
-func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action, operationID string, spin *term.Spinner) error {
-	name := target.Slug
-	if action == actionCreate {
-		name = target.Name
-	} else {
-		if action != actionReboot && lifecycleReached(ctx, rt, target.Slug, action) {
+func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action lifecycleAction, operationID string, spin *term.Spinner) error {
+	name := action.subject(target)
+	workspace := strings.TrimSpace(rt.Config.Workspace)
+	if action.checkBeforeWait() {
+		if done, _ := action.finished(ctx, rt, workspace, target); done {
 			return nil
 		}
-		spin.Update(waitLabel(action, name))
 	}
+	spin.Update(action.waitLabel(name))
 
 	deadline := time.Now().Add(lifecyclePollTimeout)
 	ticker := time.NewTicker(lifecyclePollInterval)
 	defer ticker.Stop()
 
-	workspace := strings.TrimSpace(rt.Config.Workspace)
 	opID := strings.TrimSpace(operationID)
-
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -52,27 +42,17 @@ func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 			return fmt.Errorf("timed out waiting for %s on %s", action, name)
 		}
 
-		checkVM := opID == ""
-		if opID != "" {
-			op, err := rt.API().GetOperation(ctx, workspace, opID)
-			if err != nil {
-				return err
-			}
-			switch strings.ToLower(strings.TrimSpace(op.Status)) {
-			case api.OperationFailed:
-				return fmt.Errorf("%s failed for %s", action, name)
-			case api.OperationSucceeded:
-				checkVM = true
-			}
+		settled, err := operationSettled(ctx, rt, workspace, opID)
+		if errors.Is(err, errOperationFailed) {
+			return fmt.Errorf("%s failed for %s", action, name)
 		}
-		if checkVM {
-			if action == actionCreate {
-				running, err := createdVMRunning(ctx, rt, workspace, target.UID)
-				if err != nil || running {
-					return err
-				}
-			} else if lifecycleReached(ctx, rt, target.Slug, action) {
-				return nil
+		if err != nil {
+			return err
+		}
+		if settled {
+			done, err := action.finished(ctx, rt, workspace, target)
+			if err != nil || done {
+				return err
 			}
 		}
 
@@ -82,6 +62,25 @@ func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 		case <-ticker.C:
 		}
 	}
+}
+
+var errOperationFailed = errors.New("operation failed")
+
+func operationSettled(ctx context.Context, rt *app.Runtime, workspace, opID string) (bool, error) {
+	if opID == "" {
+		return true, nil
+	}
+	op, err := rt.API().GetOperation(ctx, workspace, opID)
+	if err != nil {
+		return false, err
+	}
+	switch strings.ToLower(strings.TrimSpace(op.Status)) {
+	case api.OperationFailed:
+		return false, errOperationFailed
+	case api.OperationSucceeded:
+		return true, nil
+	}
+	return false, nil
 }
 
 func createdVMRunning(ctx context.Context, rt *app.Runtime, workspace, uid string) (bool, error) {
@@ -104,80 +103,9 @@ func createdVMRunning(ctx context.Context, rt *app.Runtime, workspace, uid strin
 	return false, nil
 }
 
-func lifecycleReached(ctx context.Context, rt *app.Runtime, slug, action string) bool {
-	switch action {
-	case actionDelete:
-		_, err := Find(ctx, rt, slug)
-		return err != nil && strings.Contains(err.Error(), "not found")
-	default:
-		vm, err := Find(ctx, rt, slug)
-		if err != nil {
-			return false
-		}
-		return vmHasTargetStatus(action, &vm)
-	}
-}
-
-func vmHasTargetStatus(action string, vm *api.VM) bool {
-	status := vmDisplayStatus(vm)
-	switch action {
-	case actionStart, actionReboot:
-		return status == api.VMStatusRunning
-	case actionStop:
-		return status == api.VMStatusStopped
-	default:
-		return false
-	}
-}
-
 func vmDisplayStatus(vm *api.VM) string {
 	if s := strings.TrimSpace(vm.DisplayStatus); s != "" {
 		return s
 	}
 	return strings.TrimSpace(vm.Status)
-}
-
-func waitLabel(action, slug string) string {
-	switch action {
-	case actionCreate, actionStart:
-		return fmt.Sprintf("Waiting for %s to start", slug)
-	case actionStop:
-		return fmt.Sprintf("Waiting for %s to stop", slug)
-	case actionReboot:
-		return fmt.Sprintf("Waiting for %s to reboot", slug)
-	case actionDelete:
-		return fmt.Sprintf("Waiting for %s to be deleted", slug)
-	default:
-		return fmt.Sprintf("Waiting for %s", slug)
-	}
-}
-
-func actionLabel(action, slug string) string {
-	switch action {
-	case actionStart:
-		return "Starting " + slug
-	case actionStop:
-		return "Stopping " + slug
-	case actionReboot:
-		return "Rebooting " + slug
-	case actionDelete:
-		return "Deleting " + slug
-	default:
-		return fmt.Sprintf("Running %s on %s", action, slug)
-	}
-}
-
-func doneLabel(action, slug string) string {
-	switch action {
-	case actionStart:
-		return fmt.Sprintf("Started %s", slug)
-	case actionStop:
-		return fmt.Sprintf("Stopped %s", slug)
-	case actionReboot:
-		return fmt.Sprintf("Rebooted %s", slug)
-	case actionDelete:
-		return fmt.Sprintf("Deleted %s", slug)
-	default:
-		return fmt.Sprintf("Finished %s for %s", action, slug)
-	}
 }
