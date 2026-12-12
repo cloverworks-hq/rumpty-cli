@@ -85,8 +85,9 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref string, action lifec
 			return err
 		}
 		spin = term.StartSpinner(w, label)
+	} else {
+		spin.Update(label)
 	}
-	spin.Update(label)
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	result, err := fn(ctx, workspace, target.UID, api.NewIdempotencyKey())
 	if err != nil {
@@ -98,7 +99,7 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref string, action lifec
 		fmt.Fprintln(w, term.Success(w, fmt.Sprintf(action.requested, target.Slug)))
 		return nil
 	}
-	if err := WaitForLifecycle(ctx, rt, &target, action, result.OperationID, spin); err != nil {
+	if err := waitForLifecycle(ctx, rt, &target, action, result.OperationID, spin); err != nil {
 		return err
 	}
 	spin.Stop()

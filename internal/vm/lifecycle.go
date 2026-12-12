@@ -29,9 +29,11 @@ type lifecycleAction struct {
 
 var (
 	actionCreate = lifecycleAction{
-		name:    "create",
-		wait:    "Waiting for %s to start",
-		waitFor: untilCreated,
+		name:     "create",
+		progress: "Creating %s",
+		wait:     "Waiting for %s to start",
+		done:     "Created %s",
+		waitFor:  untilCreated,
 	}
 	actionStart = lifecycleAction{
 		name:     "start",

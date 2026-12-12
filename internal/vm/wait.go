@@ -17,9 +17,9 @@ const (
 	lifecyclePollTimeout  = 10 * time.Minute
 )
 
-// WaitForLifecycle polls until the action has taken effect, showing progress
+// waitForLifecycle polls until the action has taken effect, showing progress
 // on spin.
-func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action lifecycleAction, operationID string, spin *term.Spinner) error {
+func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action lifecycleAction, operationID string, spin *term.Spinner) error {
 	name := action.subject(target)
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	if action.checkBeforeWait() {
@@ -27,7 +27,9 @@ func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 			return nil
 		}
 	}
-	spin.Update(action.waitLabel(name))
+	if action.waitFor != untilCreated {
+		spin.Update(action.waitLabel(name))
+	}
 
 	deadline := time.Now().Add(lifecyclePollTimeout)
 	ticker := time.NewTicker(lifecyclePollInterval)
