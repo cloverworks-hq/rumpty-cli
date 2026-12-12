@@ -55,7 +55,7 @@ func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 		spin.Stop()
 		return err
 	}
-	if err := waitForCluster(ctx, rt, workspace, result.OperationID, target.Name, spin); err != nil {
+	if err := waitForCluster(ctx, rt, workspace, result.OperationID, target.Name, "being deleted", spin); err != nil {
 		return err
 	}
 	spin.Stop()
@@ -65,13 +65,16 @@ func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 }
 
 // waitForCluster polls the cluster operation until it succeeds or fails.
-func waitForCluster(ctx context.Context, rt *app.Runtime, workspace, operationID, name string, spin *term.Spinner) error {
+func waitForCluster(ctx context.Context, rt *app.Runtime, workspace, operationID, name, doing string, spin *term.Spinner) error {
 	if strings.TrimSpace(operationID) == "" {
 		return nil
 	}
 	spin.Update("Waiting for " + name)
 
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	err := rt.Wait(ctx, spin, clusterStill(name, doing), func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationTimeout):
 		return fmt.Errorf("timed out waiting for cluster %s", name)
@@ -79,6 +82,10 @@ func waitForCluster(ctx context.Context, rt *app.Runtime, workspace, operationID
 		return fmt.Errorf("operation failed for cluster %s", name)
 	}
 	return err
+}
+
+func clusterStill(name, doing string) app.StillRunning {
+	return app.StillRunning{What: "Cluster " + name + " is still " + doing, Check: "rumpty k8s ls"}
 }
 
 func findCluster(clusters []api.Cluster, ref, workspaceSlug string) (api.Cluster, error) {

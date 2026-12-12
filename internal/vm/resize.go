@@ -80,13 +80,17 @@ func Resize(ctx context.Context, rt *app.Runtime, ref, planRef string, yes bool)
 		timeout: fmt.Errorf("timed out waiting for %s to resize (operation %s); check it with: rumpty vm get %s", target.Slug, opID, target.Slug),
 		failed:  fmt.Errorf("resize of %s failed (operation %s); check it with: rumpty vm get %s", target.Slug, opID, target.Slug),
 		maxWait: lifecyclePollTimeout,
+		still: app.StillRunning{
+			What:  fmt.Sprintf("%s is still resizing to %s", target.Slug, plan.Slug),
+			Check: "rumpty vm get " + target.Slug,
+		},
 	}
 	if result.Status.Failed() {
 		return wait.failed
 	}
 	if !result.Status.Succeeded() {
 		spin.Update("Waiting for " + target.Slug + " to finish resizing")
-		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, opID, wait, spin); err != nil {
 			return err
 		}
 	}

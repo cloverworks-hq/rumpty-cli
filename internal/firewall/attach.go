@@ -49,7 +49,7 @@ func Attach(ctx context.Context, rt *app.Runtime, policyRef, resourceRef, resour
 		fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, fmt.Sprintf("Policy %s is already attached to %s %s", policy.Name, kind, name)))
 		return nil
 	}
-	if err := waitForPolicyApply(ctx, rt, workspace, result.OperationID, spin); err != nil {
+	if err := waitForPolicyApply(ctx, rt, workspace, result.OperationID, policyHint(&policy), spin); err != nil {
 		return err
 	}
 	spin.Stop()

@@ -74,16 +74,26 @@ func waitForBucketReady(ctx context.Context, rt *app.Runtime, workspace string, 
 
 	spin := term.StartSpinner(rt.Streams.ErrOut, fmt.Sprintf("Waiting for bucket %s to become ready", bucket.Name))
 	defer spin.Stop()
+	var ready api.AssetBucket
+	still := app.StillRunning{What: "Bucket " + bucket.Name + " is still being created", Check: "rumpty bucket ls"}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		var err error
+		ready, err = pollBucketReady(ctx, rt, workspace, bucket.Name)
+		return err
+	})
+	return ready, err
+}
 
+func pollBucketReady(ctx context.Context, rt *app.Runtime, workspace, name string) (api.AssetBucket, error) {
 	deadline := time.Now().Add(bucketPollTimeout)
 	for {
 		if err := ctx.Err(); err != nil {
 			return api.AssetBucket{}, err
 		}
 		if time.Now().After(deadline) {
-			return api.AssetBucket{}, fmt.Errorf("timed out waiting for bucket %s to become ready", bucket.Name)
+			return api.AssetBucket{}, fmt.Errorf("timed out waiting for bucket %s to become ready", name)
 		}
-		current, found, err := findBucket(ctx, rt, workspace, bucket.Name)
+		current, found, err := findBucket(ctx, rt, workspace, name)
 		if err != nil {
 			return api.AssetBucket{}, err
 		}
@@ -127,8 +137,9 @@ func mintBucketKey(ctx context.Context, rt *app.Runtime, workspace string, bucke
 	if err != nil {
 		return BucketKey{}, err
 	}
-	if err := waitForOperation(ctx, rt, workspace, result.OperationID, "access key"); err != nil {
-		return BucketKey{}, err
+	still := app.StillRunning{
+		What:  "Access key " + result.Name + " is still being created but was not saved, so the next sync makes a new one; revoke it with: rumpty bucket keys revoke " + bucket.Name + " " + result.Name,
+		Check: "rumpty bucket keys ls " + bucket.Name,
 	}
 	key := BucketKey{
 		UID:             result.UID,
@@ -142,10 +153,17 @@ func mintBucketKey(ctx context.Context, rt *app.Runtime, workspace string, bucke
 	if key.Bucket == "" {
 		key.Bucket = bucket.S3BucketName
 	}
+	waitErr := rt.Wait(ctx, nil, still, func(ctx context.Context) error {
+		return waitForOperation(ctx, rt, workspace, result.OperationID, "access key")
+	})
+	var interrupted *app.InterruptedError
+	if waitErr != nil && !errors.As(waitErr, &interrupted) {
+		return BucketKey{}, waitErr
+	}
 	if err := saveBucketKey(bucket.UID, &key); err != nil {
 		return BucketKey{}, err
 	}
-	return key, nil
+	return key, waitErr
 }
 
 func accessKeyName() string {

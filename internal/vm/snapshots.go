@@ -95,13 +95,17 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) er
 		timeout: fmt.Errorf("timed out waiting for snapshot %q of %s (operation %s)", name, target.Slug, opID),
 		failed:  fmt.Errorf("failed to create snapshot %q of %s (operation %s)", name, target.Slug, opID),
 		maxWait: lifecyclePollTimeout,
+		still: app.StillRunning{
+			What:  fmt.Sprintf("Snapshot %s is still being created", name),
+			Check: "rumpty vm snapshot ls " + target.Slug,
+		},
 	}
 	if result.Status.Failed() {
 		return wait.failed
 	}
 	if !result.Status.Succeeded() {
 		spin.Update("Waiting for snapshot " + name)
-		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, opID, wait, spin); err != nil {
 			return err
 		}
 	}
@@ -166,8 +170,12 @@ func DeleteSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef str
 		wait := operationWait{
 			timeout: fmt.Errorf("timed out waiting for snapshot %s of %s to be deleted", label, target.Slug),
 			failed:  fmt.Errorf("failed to delete snapshot %s of %s", label, target.Slug),
+			still: app.StillRunning{
+				What:  fmt.Sprintf("Snapshot %s is still being deleted", label),
+				Check: "rumpty vm snapshot ls " + target.Slug,
+			},
 		}
-		if err := waitForOperation(ctx, rt, result.OperationID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, wait, spin); err != nil {
 			return err
 		}
 	}
@@ -231,13 +239,17 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef st
 		timeout: fmt.Errorf("timed out waiting for restore of %s (operation %s)", target.Slug, opID),
 		failed:  fmt.Errorf("failed to restore %s from snapshot %q (operation %s)", target.Slug, label, opID),
 		maxWait: lifecyclePollTimeout,
+		still: app.StillRunning{
+			What:  fmt.Sprintf("%s is still being restored from snapshot %s", target.Slug, label),
+			Check: "rumpty vm get " + target.Slug,
+		},
 	}
 	if result.Status.Failed() {
 		return wait.failed
 	}
 	if !result.Status.Succeeded() {
 		spin.Update("Waiting for restore of " + target.Slug)
-		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, opID, wait, spin); err != nil {
 			return err
 		}
 	}

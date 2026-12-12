@@ -39,7 +39,7 @@ func Create(ctx context.Context, rt *app.Runtime, name string, sizeGiB int, zone
 	}
 
 	volume := result.Volume
-	if err := waitForVolume(ctx, rt, workspace, result.OperationID, volume.Name, spin); err != nil {
+	if err := waitForVolume(ctx, rt, workspace, result.OperationID, volume.Name, "being created", spin); err != nil {
 		return err
 	}
 	spin.Stop()
@@ -85,7 +85,7 @@ func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 		spin.Stop()
 		return err
 	}
-	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, spin); err != nil {
+	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, "being deleted", spin); err != nil {
 		return err
 	}
 	spin.Stop()
@@ -95,13 +95,17 @@ func Rm(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 }
 
 // waitForVolume polls the volume operation until it succeeds or fails.
-func waitForVolume(ctx context.Context, rt *app.Runtime, workspace, operationID, name string, spin *term.Spinner) error {
+func waitForVolume(ctx context.Context, rt *app.Runtime, workspace, operationID, name, doing string, spin *term.Spinner) error {
 	if strings.TrimSpace(operationID) == "" {
 		return nil
 	}
 	spin.Update("Waiting for " + name)
 
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	still := app.StillRunning{What: "Volume " + name + " is still " + doing, Check: "rumpty volume ls"}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationTimeout):
 		return fmt.Errorf("timed out waiting for volume %s", name)

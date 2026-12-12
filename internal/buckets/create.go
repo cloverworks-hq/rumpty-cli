@@ -57,6 +57,9 @@ func waitForBucket(ctx context.Context, rt *app.Runtime, operationID, name strin
 	spin.Update("Waiting for " + name + " to be ready")
 
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
-	return err
+	still := app.StillRunning{What: "Bucket " + name + " is still being created", Check: "rumpty bucket ls"}
+	return rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+		return err
+	})
 }

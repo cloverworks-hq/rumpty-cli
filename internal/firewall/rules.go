@@ -73,7 +73,7 @@ func Add(ctx context.Context, rt *app.Runtime, policyRef string, opts *RuleOpts)
 	fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, line))
 	if result.OperationID != "" {
 		spin = term.StartLoading(rt.ErrOut(), "Applying the policy")
-		err := waitForPolicyApply(ctx, rt, workspace, result.OperationID, spin)
+		err := waitForPolicyApply(ctx, rt, workspace, result.OperationID, policyHint(&policy), spin)
 		if err != nil {
 			return err
 		}
