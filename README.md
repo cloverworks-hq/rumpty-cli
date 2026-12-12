@@ -114,7 +114,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `load-balancer` (alias `lb`) | Put several VMs behind one HTTPS address: `ls`, `get`, `create`, `update`, `delete`, `add-target`, `remove-target` |
 | `workspaces` | List workspaces you can access |
 | `mcp` | Show how to connect Cursor, Claude Code, VS Code and other AI clients to Rumpty MCP with browser sign-in (or an API key with `--api-key`); `mcp install <client>` writes the config for you |
-| `billing` | Show your wallet balance and this cycle's usage (supports `-o json`); `billing invoices` lists your invoices |
+| `billing` | Show your wallet balance and this cycle's usage (supports `-o json`); `billing invoices` lists your invoices; `billing invoices download <number>` saves one as a PDF (`--output` for a file or folder; `--force` replaces an existing file) |
 | `audit ls` | Show the audit log, newest first, with `--action`, `--resource-type`, `--from`, `--to` and `--limit` filters; `--trail` shows every member's activity in a workspace (owner or admin); `-o json` for JSON |
 | `ws members` | List a workspace's members and their roles; `-o json` for JSON |
 | `ws invitations` | List or revoke pending workspace invitations |

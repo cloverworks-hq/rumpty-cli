@@ -1,6 +1,13 @@
 package api
 
-import "context"
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net/url"
+
+	rumptylog "github.com/cloverworks-hq/rumpty-cli/internal/log"
+)
 
 // InvoiceCompany describes the issuer of an invoice.
 type InvoiceCompany struct {
@@ -62,6 +69,35 @@ func (c *Client) ListInvoices(ctx context.Context) ([]Invoice, error) {
 		return []Invoice{}, nil
 	}
 	return data, nil
+}
+
+// DownloadInvoicePDF returns an invoice's PDF file. Errors come back as the
+// usual JSON envelope; a success response that is not a PDF is an error.
+func (c *Client) DownloadInvoicePDF(ctx context.Context, uid string) ([]byte, error) {
+	if c.err != nil {
+		return nil, c.err
+	}
+	path := "/v1/invoices/" + url.PathEscape(uid) + "/pdf"
+	rumptylog.Debug("API request", "method", "GET", "path", path)
+	resp, err := c.r.R().SetContext(ctx).Get(path)
+	if err != nil {
+		return nil, TransportError(err)
+	}
+	rumptylog.Debug("API response", "method", "GET", "path", path, "status", resp.StatusCode())
+	body := resp.Body()
+	if resp.IsError() {
+		return nil, decodeEnvelope(resp, nil)
+	}
+	if !bytes.HasPrefix(body, []byte("%PDF-")) {
+		if err := decodeEnvelope(resp, nil); err != nil {
+			var apiErr *Error
+			if errors.As(err, &apiErr) {
+				return nil, err
+			}
+		}
+		return nil, errors.New("the API did not return a PDF for this invoice")
+	}
+	return body, nil
 }
 
 // Wallet is the account's prepaid balance. The balance is held in USD;

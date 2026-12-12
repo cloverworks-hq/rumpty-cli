@@ -574,6 +574,21 @@ func (mr *MockClientAPIMockRecorder) DetachVolume(ctx, workspace, volumeUID any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DetachVolume", reflect.TypeOf((*MockClientAPI)(nil).DetachVolume), ctx, workspace, volumeUID)
 }
 
+// DownloadInvoicePDF mocks base method.
+func (m *MockClientAPI) DownloadInvoicePDF(ctx context.Context, uid string) ([]byte, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DownloadInvoicePDF", ctx, uid)
+	ret0, _ := ret[0].([]byte)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DownloadInvoicePDF indicates an expected call of DownloadInvoicePDF.
+func (mr *MockClientAPIMockRecorder) DownloadInvoicePDF(ctx, uid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DownloadInvoicePDF", reflect.TypeOf((*MockClientAPI)(nil).DownloadInvoicePDF), ctx, uid)
+}
+
 // ExposeVMApp mocks base method.
 func (m *MockClientAPI) ExposeVMApp(ctx context.Context, workspace, vmUID string, req api.ExposeVMAppRequest, idempotency string) (api.ExposeVMAppResult, error) {
 	m.ctrl.T.Helper()
