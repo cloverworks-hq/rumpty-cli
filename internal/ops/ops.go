@@ -54,7 +54,9 @@ func List(ctx context.Context, rt *app.Runtime, limit int, format term.OutputFor
 // Get prints one operation.
 func Get(ctx context.Context, rt *app.Runtime, id string, format term.OutputFormat) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
+	spin := term.StartLoading(rt.ErrOut(), "Loading operation "+strings.TrimSpace(id))
 	op, err := rt.API().GetOperation(ctx, workspace, strings.TrimSpace(id))
+	spin.Stop()
 	if err != nil {
 		return err
 	}
