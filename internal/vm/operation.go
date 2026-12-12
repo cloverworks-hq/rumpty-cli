@@ -58,7 +58,7 @@ func confirmTypedName(in io.Reader, w io.Writer, slug string) error {
 	return nil
 }
 
-func runLifecycle(ctx context.Context, rt *app.Runtime, ref string, action lifecycleAction, fn lifecycleFunc, confirm func(*api.VM) error) error {
+func runLifecycle(ctx context.Context, rt *app.Runtime, ref string, action *lifecycleAction, fn lifecycleFunc, confirm func(*api.VM) error) error {
 	w := rt.ErrOut()
 	started := time.Now()
 	spin := term.StartSpinner(w, "Finding "+ref)

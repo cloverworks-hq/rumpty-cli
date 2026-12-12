@@ -19,7 +19,7 @@ const (
 
 // waitForLifecycle polls until the action has taken effect, showing progress
 // on spin.
-func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action lifecycleAction, operationID string, spin *term.Spinner) error {
+func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action *lifecycleAction, operationID string, spin *term.Spinner) error {
 	name := action.subject(target)
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	if action.checkBeforeWait() {

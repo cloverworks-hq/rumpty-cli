@@ -28,28 +28,28 @@ type lifecycleAction struct {
 }
 
 var (
-	actionCreate = lifecycleAction{
+	actionCreate = &lifecycleAction{
 		name:     "create",
 		progress: "Creating %s",
 		wait:     "Waiting for %s to start",
 		done:     "Created %s",
 		waitFor:  untilCreated,
 	}
-	actionStart = lifecycleAction{
+	actionStart = &lifecycleAction{
 		name:     "start",
 		progress: "Starting %s",
 		wait:     "Waiting for %s to start",
 		done:     "Started %s",
 		target:   api.VMStatusRunning,
 	}
-	actionStop = lifecycleAction{
+	actionStop = &lifecycleAction{
 		name:     "stop",
 		progress: "Stopping %s",
 		wait:     "Waiting for %s to stop",
 		done:     "Stopped %s",
 		target:   api.VMStatusStopped,
 	}
-	actionReboot = lifecycleAction{
+	actionReboot = &lifecycleAction{
 		name:      "reboot",
 		progress:  "Rebooting %s",
 		wait:      "Waiting for %s to reboot",
@@ -58,7 +58,7 @@ var (
 		target:    api.VMStatusRunning,
 		mustBe:    api.VMStatusRunning,
 	}
-	actionDelete = lifecycleAction{
+	actionDelete = &lifecycleAction{
 		name:     "delete",
 		progress: "Deleting %s",
 		wait:     "Waiting for %s to be deleted",
@@ -67,30 +67,30 @@ var (
 	}
 )
 
-func (a lifecycleAction) String() string { return a.name }
+func (a *lifecycleAction) String() string { return a.name }
 
-func (a lifecycleAction) progressLabel(slug string) string { return fmt.Sprintf(a.progress, slug) }
+func (a *lifecycleAction) progressLabel(slug string) string { return fmt.Sprintf(a.progress, slug) }
 
-func (a lifecycleAction) waitLabel(slug string) string { return fmt.Sprintf(a.wait, slug) }
+func (a *lifecycleAction) waitLabel(slug string) string { return fmt.Sprintf(a.wait, slug) }
 
-func (a lifecycleAction) doneLabel(slug string) string { return fmt.Sprintf(a.done, slug) }
+func (a *lifecycleAction) doneLabel(slug string) string { return fmt.Sprintf(a.done, slug) }
 
-func (a lifecycleAction) subject(vm *api.VM) string {
+func (a *lifecycleAction) subject(vm *api.VM) string {
 	if a.waitFor == untilCreated {
 		return vm.Name
 	}
 	return vm.Slug
 }
 
-func (a lifecycleAction) reached(vm *api.VM) bool {
+func (a *lifecycleAction) reached(vm *api.VM) bool {
 	return a.target != "" && vmDisplayStatus(vm) == a.target
 }
 
-func (a lifecycleAction) alreadyDone(vm *api.VM) bool {
+func (a *lifecycleAction) alreadyDone(vm *api.VM) bool {
 	return a.mustBe == "" && a.reached(vm)
 }
 
-func (a lifecycleAction) checkReady(vm *api.VM) error {
+func (a *lifecycleAction) checkReady(vm *api.VM) error {
 	if a.mustBe == "" {
 		return nil
 	}
@@ -100,11 +100,11 @@ func (a lifecycleAction) checkReady(vm *api.VM) error {
 	return nil
 }
 
-func (a lifecycleAction) checkBeforeWait() bool {
+func (a *lifecycleAction) checkBeforeWait() bool {
 	return a.waitFor != untilCreated && a.mustBe == ""
 }
 
-func (a lifecycleAction) finished(ctx context.Context, rt *app.Runtime, workspace string, target *api.VM) (bool, error) {
+func (a *lifecycleAction) finished(ctx context.Context, rt *app.Runtime, workspace string, target *api.VM) (bool, error) {
 	switch a.waitFor {
 	case untilCreated:
 		return createdVMRunning(ctx, rt, workspace, target.UID)
