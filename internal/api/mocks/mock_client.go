@@ -994,6 +994,21 @@ func (mr *MockClientAPIMockRecorder) ListDatabaseSnapshots(ctx, workspace, dbUID
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDatabaseSnapshots", reflect.TypeOf((*MockClientAPI)(nil).ListDatabaseSnapshots), ctx, workspace, dbUID)
 }
 
+// ListDatabaseVersions mocks base method.
+func (m *MockClientAPI) ListDatabaseVersions(ctx context.Context) ([]api.DatabaseVersion, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDatabaseVersions", ctx)
+	ret0, _ := ret[0].([]api.DatabaseVersion)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDatabaseVersions indicates an expected call of ListDatabaseVersions.
+func (mr *MockClientAPIMockRecorder) ListDatabaseVersions(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDatabaseVersions", reflect.TypeOf((*MockClientAPI)(nil).ListDatabaseVersions), ctx)
+}
+
 // ListDatabases mocks base method.
 func (m *MockClientAPI) ListDatabases(ctx context.Context, workspace string) ([]api.Database, error) {
 	m.ctrl.T.Helper()
