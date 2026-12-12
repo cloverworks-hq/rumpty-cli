@@ -42,6 +42,7 @@ func newVMsCmd(rt *app.Runtime) *cobra.Command {
 		newVMLifecycleCmd(rt, "stop", "Stop a running VM", vm.Stop),
 		newVMLifecycleCmd(rt, "reboot", "Reboot a VM", vm.Reboot),
 		newVMDeleteCmd(rt),
+		newVMResizeCmd(rt),
 		newVMExposeCmd(rt),
 		newVMDomainCmd(rt),
 		newVMSnapshotCmd(rt),
@@ -292,6 +293,33 @@ func newVMDeleteCmd(rt *app.Runtime) *cobra.Command {
 			return vm.Delete(cmd.Context(), rt, args[0], yes)
 		},
 	}
+	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
+	return cmd
+}
+
+func newVMResizeCmd(rt *app.Runtime) *cobra.Command {
+	var plan string
+	var yes bool
+	cmd := &cobra.Command{
+		Use:   "resize <vm> --plan <plan>",
+		Short: "Move a VM to another plan",
+		Long: `Move a VM to another compute plan from ` + "`rumpty plans`" + `.
+
+A running VM restarts with the new CPU and memory; a stopped VM gets them on its next start. Billing switches to the new plan's rate straight away. The disk only grows: a plan with a smaller disk than the VM already has is refused. Ephemeral VMs can only move between ephemeral plans, and persistent VMs between persistent plans.
+
+Without --yes it asks you to confirm, and without a terminal it refuses.`,
+		Example: `  rumpty vm resize web-1 --plan medium --ws acme
+  rumpty vm resize web-1 --plan medium --yes`,
+		Args:              exactArgs(1, "missing VM name"),
+		ValidArgsFunction: completeVMNames(rt),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return vm.Resize(cmd.Context(), rt, args[0], plan, yes)
+		},
+	}
+	cmd.Flags().StringVar(&plan, "plan", "", "Plan to move to (see rumpty plans)")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
 	return cmd
 }
