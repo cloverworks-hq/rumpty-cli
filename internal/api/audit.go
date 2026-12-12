@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strconv"
 )
@@ -39,12 +40,19 @@ type AuditLogQuery struct {
 	// From and To are RFC 3339 times.
 	From     string
 	To       string
+	Page     int
 	PageSize int
+}
+
+type AuditLogPage struct {
+	Total    int `json:"total"`
+	Page     int `json:"page"`
+	PageSize int `json:"page_size"`
 }
 
 // ListAuditLogs returns audit log entries, newest first. Only actions that
 // change something are recorded.
-func (c *Client) ListAuditLogs(ctx context.Context, q *AuditLogQuery) ([]AuditLogEntry, error) {
+func (c *Client) ListAuditLogs(ctx context.Context, q *AuditLogQuery) ([]AuditLogEntry, *AuditLogPage, error) {
 	values := url.Values{}
 	set := func(key, value string) {
 		if value != "" {
@@ -56,6 +64,9 @@ func (c *Client) ListAuditLogs(ctx context.Context, q *AuditLogQuery) ([]AuditLo
 	set("resource_type", q.ResourceType)
 	set("from", q.From)
 	set("to", q.To)
+	if q.Page > 0 {
+		values.Set("page", strconv.Itoa(q.Page))
+	}
 	if q.PageSize > 0 {
 		values.Set("page_size", strconv.Itoa(q.PageSize))
 	}
@@ -65,11 +76,32 @@ func (c *Client) ListAuditLogs(ctx context.Context, q *AuditLogQuery) ([]AuditLo
 	}
 
 	var data []AuditLogEntry
-	if err := c.get(ctx, path, &data); err != nil {
-		return nil, err
+	var meta json.RawMessage
+	if err := c.getPage(ctx, path, &data, &meta, requestOptions{}); err != nil {
+		return nil, nil, err
 	}
 	if data == nil {
-		return []AuditLogEntry{}, nil
+		data = []AuditLogEntry{}
 	}
-	return data, nil
+	return data, decodeAuditLogPage(meta), nil
+}
+
+func decodeAuditLogPage(raw json.RawMessage) *AuditLogPage {
+	var page AuditLogPage
+	if len(raw) == 0 || json.Unmarshal(raw, &page) != nil || page.Page < 1 || page.PageSize < 1 || page.Total < 0 {
+		return nil
+	}
+	return &page
+}
+
+func (c *Client) GetAuditLog(ctx context.Context, workspaceSlug, uid string) (*AuditLogEntry, error) {
+	path := "/v1/audit-logs/" + url.PathEscape(uid)
+	if workspaceSlug != "" {
+		path += "?" + url.Values{"workspace_slug": {workspaceSlug}}.Encode()
+	}
+	var entry AuditLogEntry
+	if err := c.get(ctx, path, &entry); err != nil {
+		return nil, err
+	}
+	return &entry, nil
 }

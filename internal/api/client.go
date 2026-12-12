@@ -89,6 +89,7 @@ type envelope struct {
 	Message string          `json:"message"`
 	Action  string          `json:"action"`
 	Data    json.RawMessage `json:"data"`
+	Meta    json.RawMessage `json:"meta"`
 }
 
 type requestOptions struct {
@@ -171,6 +172,10 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 }
 
 func (c *Client) getWithOptions(ctx context.Context, path string, out any, opts requestOptions) error {
+	return c.getPage(ctx, path, out, nil, opts)
+}
+
+func (c *Client) getPage(ctx context.Context, path string, out any, meta *json.RawMessage, opts requestOptions) error {
 	if c.err != nil {
 		return c.err
 	}
@@ -184,10 +189,14 @@ func (c *Client) getWithOptions(ctx context.Context, path string, out any, opts 
 		return TransportError(err)
 	}
 	rumptylog.Debug("API response", "method", "GET", "path", path, "status", resp.StatusCode())
-	return decodeEnvelope(resp, out)
+	return decodeEnvelopeMeta(resp, out, meta)
 }
 
 func decodeEnvelope(resp *resty.Response, out any) error {
+	return decodeEnvelopeMeta(resp, out, nil)
+}
+
+func decodeEnvelopeMeta(resp *resty.Response, out any, meta *json.RawMessage) error {
 	var env envelope
 	if err := json.Unmarshal(resp.Body(), &env); err != nil {
 		if resp.IsError() {
@@ -213,6 +222,9 @@ func decodeEnvelope(resp *resty.Response, out any) error {
 		}
 	}
 
+	if meta != nil {
+		*meta = env.Meta
+	}
 	if out == nil {
 		return nil
 	}

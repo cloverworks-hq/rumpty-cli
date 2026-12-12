@@ -604,6 +604,21 @@ func (mr *MockClientAPIMockRecorder) ExposeVMApp(ctx, workspace, vmUID, req, ide
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ExposeVMApp", reflect.TypeOf((*MockClientAPI)(nil).ExposeVMApp), ctx, workspace, vmUID, req, idempotency)
 }
 
+// GetAuditLog mocks base method.
+func (m *MockClientAPI) GetAuditLog(ctx context.Context, workspaceSlug, uid string) (*api.AuditLogEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAuditLog", ctx, workspaceSlug, uid)
+	ret0, _ := ret[0].(*api.AuditLogEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAuditLog indicates an expected call of GetAuditLog.
+func (mr *MockClientAPIMockRecorder) GetAuditLog(ctx, workspaceSlug, uid any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAuditLog", reflect.TypeOf((*MockClientAPI)(nil).GetAuditLog), ctx, workspaceSlug, uid)
+}
+
 // GetBillingSummary mocks base method.
 func (m *MockClientAPI) GetBillingSummary(ctx context.Context) (api.BillingSummary, error) {
 	m.ctrl.T.Helper()
@@ -920,12 +935,13 @@ func (mr *MockClientAPIMockRecorder) ListAssetBuckets(ctx, workspace any) *gomoc
 }
 
 // ListAuditLogs mocks base method.
-func (m *MockClientAPI) ListAuditLogs(ctx context.Context, q *api.AuditLogQuery) ([]api.AuditLogEntry, error) {
+func (m *MockClientAPI) ListAuditLogs(ctx context.Context, q *api.AuditLogQuery) ([]api.AuditLogEntry, *api.AuditLogPage, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListAuditLogs", ctx, q)
 	ret0, _ := ret[0].([]api.AuditLogEntry)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(*api.AuditLogPage)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // ListAuditLogs indicates an expected call of ListAuditLogs.
