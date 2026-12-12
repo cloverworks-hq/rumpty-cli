@@ -1442,6 +1442,21 @@ func (mr *MockClientAPIMockRecorder) ResizeDatabase(ctx, workspace, dbUID, planS
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResizeDatabase", reflect.TypeOf((*MockClientAPI)(nil).ResizeDatabase), ctx, workspace, dbUID, planSlug, idempotency)
 }
 
+// ResizeVM mocks base method.
+func (m *MockClientAPI) ResizeVM(ctx context.Context, workspace, vmUID, planSlug, idempotency string) (api.VMOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResizeVM", ctx, workspace, vmUID, planSlug, idempotency)
+	ret0, _ := ret[0].(api.VMOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResizeVM indicates an expected call of ResizeVM.
+func (mr *MockClientAPIMockRecorder) ResizeVM(ctx, workspace, vmUID, planSlug, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResizeVM", reflect.TypeOf((*MockClientAPI)(nil).ResizeVM), ctx, workspace, vmUID, planSlug, idempotency)
+}
+
 // RestartDeployment mocks base method.
 func (m *MockClientAPI) RestartDeployment(ctx context.Context, workspace, deploymentUID, idempotency string) (api.DeploymentOperation, error) {
 	m.ctrl.T.Helper()

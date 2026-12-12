@@ -119,6 +119,18 @@ func (c *Client) RebootVM(ctx context.Context, workspace, vmUID, idempotency str
 	return data, err
 }
 
+// ResizeVM queues moving a VM to another compute plan. A running VM restarts;
+// a stopped one gets the new size on its next start. Billing switches to the
+// new plan's rate straight away.
+func (c *Client) ResizeVM(ctx context.Context, workspace, vmUID, planSlug, idempotency string) (VMOperationResult, error) {
+	req := struct {
+		PlanSlug string `json:"plan_slug"`
+	}{PlanSlug: planSlug}
+	var data VMOperationResult
+	err := c.post(ctx, vmPath(vmUID, "resize"), req, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
+
 func (c *Client) DeleteVM(ctx context.Context, workspace, vmUID, idempotency string) (VMOperationResult, error) {
 	var data VMOperationResult
 	err := c.deleteWithOptions(ctx, vmPath(vmUID, ""), &data, workspaceRequestOptions(workspace, idempotency))

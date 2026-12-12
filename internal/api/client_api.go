@@ -28,6 +28,7 @@ type ClientAPI interface {
 	StopVM(ctx context.Context, workspace, vmUID, idempotency string) (VMOperationResult, error)
 	RebootVM(ctx context.Context, workspace, vmUID, idempotency string) (VMOperationResult, error)
 	DeleteVM(ctx context.Context, workspace, vmUID, idempotency string) (VMOperationResult, error)
+	ResizeVM(ctx context.Context, workspace, vmUID, planSlug, idempotency string) (VMOperationResult, error)
 	ExposeVMApp(ctx context.Context, workspace, vmUID string, req ExposeVMAppRequest, idempotency string) (ExposeVMAppResult, error)
 	UnexposeVMApp(ctx context.Context, workspace, vmUID, app string, idempotency string) (UnexposeVMAppResult, error)
 	ListLoadBalancers(ctx context.Context, workspace string) ([]LoadBalancer, error)
