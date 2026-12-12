@@ -15,6 +15,7 @@ jobs:
   goreleaser:
     name: GoReleaser
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
       id-token: write
