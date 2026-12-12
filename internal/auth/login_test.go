@@ -111,6 +111,7 @@ func TestLogin_device_authorization(t *testing.T) {
 	out := errOut.String()
 	assert.Contains(t, out, "WXYZ-9999")
 	assert.Contains(t, out, "Logged in as bob")
+	assert.Contains(t, out, "sign in using the URL above.\n")
 
 	creds, err := credentials.Load()
 	require.NoError(t, err)

@@ -14,6 +14,7 @@ import (
 	rumptylog "github.com/cloverworks-hq/rumpty-cli/internal/log"
 	rumptyssh "github.com/cloverworks-hq/rumpty-cli/internal/ssh"
 	rumptysync "github.com/cloverworks-hq/rumpty-cli/internal/sync"
+	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
 // Logout stops sync daemons, revokes the bucket access keys sync created,
@@ -28,7 +29,10 @@ func Logout(ctx context.Context, rt *app.Runtime) error {
 		return err
 	}
 	if client != nil {
-		if err := client.Logout(ctx); err != nil {
+		spin := term.StartLoading(rt.Streams.ErrOut, "Signing out")
+		err := client.Logout(ctx)
+		spin.Stop()
+		if err != nil {
 			var apiErr *api.Error
 			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusUnauthorized {
 				rumptylog.Warn("server logout failed", "err", err)
@@ -60,7 +64,10 @@ func LogoutAll(ctx context.Context, rt *app.Runtime) error {
 	if err != nil {
 		return err
 	}
-	if err := client.LogoutAll(ctx); err != nil {
+	spin := term.StartLoading(rt.Streams.ErrOut, "Signing out of all sessions")
+	err = client.LogoutAll(ctx)
+	spin.Stop()
+	if err != nil {
 		printNotRevoked(rt, notRevoked)
 		reason := fmt.Sprintf("could not sign out of all sessions: %v", err)
 		var apiErr *api.Error

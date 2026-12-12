@@ -44,15 +44,20 @@ func loginWithAPIKey(ctx context.Context, rt *app.Runtime, apiKey string) error 
 }
 
 func loginDevice(ctx context.Context, rt *app.Runtime, noBrowser bool) error {
-	if ok, err := AlreadyLoggedIn(ctx, rt); err != nil {
+	starting := term.StartLoading(rt.Streams.ErrOut, "Starting sign-in")
+	name, ok, err := currentLogin(ctx, rt)
+	if err != nil || ok {
+		starting.Stop()
+		if ok {
+			fmt.Fprintf(rt.Streams.ErrOut, "Already logged in as %s.\n", name)
+		}
 		return err
-	} else if ok {
-		return nil
 	}
 
 	rumptylog.Debug("starting device authorization", "api_url", rt.Config.APIURL)
 	client := rt.APIWithToken(rt.Config.APIURL, "")
 	start, err := client.StartDevice(ctx)
+	starting.Stop()
 	if err != nil {
 		return err
 	}
@@ -75,14 +80,16 @@ func loginDevice(ctx context.Context, rt *app.Runtime, noBrowser bool) error {
 	fmt.Fprintln(rt.Streams.ErrOut, term.Bold(rt.Streams.ErrOut, "Open this URL in your browser:"))
 	fmt.Fprintf(rt.Streams.ErrOut, "  %s\n\n", term.Link(rt.Streams.ErrOut, openURL))
 
-	openBrowser := make(chan struct{}, 1)
+	openBrowser := make(chan time.Time, 1)
 	if !noBrowser && openURL != "" {
-		fmt.Fprintf(rt.Streams.ErrOut, "Press Enter to open the browser, or sign in using the URL above: ")
+		fmt.Fprintln(rt.Streams.ErrOut, "Press Enter to open the browser, or sign in using the URL above.")
 		go waitForEnter(rt.Streams.In, openBrowser)
 	} else {
 		fmt.Fprintln(rt.Streams.ErrOut, "Complete sign-in in your browser using the URL above.")
 	}
-	fmt.Fprintln(rt.Streams.ErrOut, "Waiting for authorization...")
+	waiting := term.StartSpinner(rt.Streams.ErrOut, "Waiting for authorization")
+	waitingSince := time.Now()
+	defer func() { waiting.Stop() }()
 
 	var openOnce sync.Once
 	tryOpenBrowser := func() {
@@ -107,6 +114,7 @@ func loginDevice(ctx context.Context, rt *app.Runtime, noBrowser bool) error {
 			return err
 		}
 		if poll.Token != "" {
+			waiting.Stop()
 			return SaveSession(rt, rt.Config.APIURL, poll.Token, poll.User.Username)
 		}
 		if poll.Status != api.DeviceAuthStatusPending && poll.Status != "" {
@@ -118,8 +126,18 @@ func loginDevice(ctx context.Context, rt *app.Runtime, noBrowser bool) error {
 		}
 		timer := time.NewTimer(time.Duration(sleep) * time.Second)
 		select {
-		case <-openBrowser:
+		case pressedAt := <-openBrowser:
+			if term.IsInteractive(rt.Streams.ErrOut) {
+				// Clear the newline Enter echoed under the spinner; an early Enter left nothing to clear.
+				waiting.Stop()
+				if rt.Streams.InputIsTerminal() && pressedAt.Sub(waitingSince) > 250*time.Millisecond {
+					fmt.Fprint(rt.Streams.ErrOut, "\033[1A\r\033[K")
+				}
+			}
 			tryOpenBrowser()
+			if term.IsInteractive(rt.Streams.ErrOut) {
+				waiting = term.StartSpinner(rt.Streams.ErrOut, "Waiting for authorization")
+			}
 			timer.Stop()
 		case <-timer.C:
 		}
@@ -127,40 +145,49 @@ func loginDevice(ctx context.Context, rt *app.Runtime, noBrowser bool) error {
 	return errors.New(errLoginTimedOut)
 }
 
-func waitForEnter(in io.Reader, openBrowser chan<- struct{}) {
+func waitForEnter(in io.Reader, openBrowser chan<- time.Time) {
 	if in == nil {
 		return
 	}
-	_, _ = bufio.NewReader(in).ReadString('\n')
+	if _, err := bufio.NewReader(in).ReadString('\n'); err != nil {
+		return // EOF or Ctrl-D: no Enter, so don't open the browser
+	}
 	select {
-	case openBrowser <- struct{}{}:
+	case openBrowser <- time.Now():
 	default:
 	}
 }
 
 func AlreadyLoggedIn(ctx context.Context, rt *app.Runtime) (bool, error) {
+	name, ok, err := currentLogin(ctx, rt)
+	if ok {
+		fmt.Fprintf(rt.Streams.ErrOut, "Already logged in as %s.\n", name)
+	}
+	return ok, err
+}
+
+func currentLogin(ctx context.Context, rt *app.Runtime) (string, bool, error) {
 	creds, err := credentials.Load()
 	if err != nil && !errors.Is(err, credentials.ErrKeychainRead) {
-		return false, err
+		return "", false, err
 	}
 	token := strings.TrimSpace(creds.Token)
 	if token == "" {
-		return false, nil
+		return "", false, nil
 	}
 	apiURL := config.SavedAPIURL(creds)
 	if strings.TrimSpace(rt.Config.APIURL) != "" && !config.SameAPIURL(rt.Config.APIURL, apiURL) {
-		return false, nil
+		return "", false, nil
 	}
 	user, err := rt.APIWithToken(apiURL, token).Me(ctx)
 	if err != nil {
-		return false, nil
+		return "", false, nil
 	}
 	name := user.Username
 	if name == "" {
 		name = creds.Username
 	}
-	fmt.Fprintf(rt.Streams.ErrOut, "Already logged in as %s.\n", name)
-	return true, nil
+	return name, true, nil
 }
 
 func SaveSession(rt *app.Runtime, apiURL, token, username string) error {

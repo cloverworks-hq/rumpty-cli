@@ -15,7 +15,9 @@ import (
 // Exact uid and slug matches win before name matching, and a name that
 // matches several workspaces is an error rather than a guess.
 func Find(ctx context.Context, rt *app.Runtime, ref string) (api.Workspace, error) {
+	spin := term.StartLoading(rt.ErrOut(), "Finding workspace "+ref)
 	workspaces, err := rt.API().ListWorkspaces(ctx)
+	spin.Stop()
 	if err != nil {
 		return api.Workspace{}, err
 	}
