@@ -183,12 +183,15 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef st
 		return fmt.Errorf("refusing to restore a VM without confirmation; pass --yes to skip the prompt")
 	}
 
+	finding := term.StartLoading(rt.ErrOut(), "Finding "+vmRef)
 	target, err := Find(ctx, rt, vmRef)
 	if err != nil {
+		finding.Stop()
 		return err
 	}
 	workspace := strings.TrimSpace(rt.Config.Workspace)
 	snapshots, err := rt.API().ListVMSnapshots(ctx, workspace, target.UID)
+	finding.Stop()
 	if err != nil {
 		return fmt.Errorf("list snapshots for %s: %w", target.Slug, err)
 	}
