@@ -2,7 +2,6 @@ package db
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,11 +14,6 @@ import (
 const (
 	pollInterval = 2 * time.Second
 	pollTimeout  = 10 * time.Minute
-)
-
-var (
-	errOperationFailed  = errors.New("operation failed")
-	errOperationTimeout = errors.New("timed out")
 )
 
 func Create(ctx context.Context, rt *app.Runtime, name, engine, version, plan, snapshotUID string, public bool) error {
@@ -68,7 +62,7 @@ func Create(ctx context.Context, rt *app.Runtime, name, engine, version, plan, s
 	if result.OperationID == "" || result.Database.UID == "" {
 		return fmt.Errorf("create database %q: response did not include the database and operation IDs", name)
 	}
-	if result.Status == "failed" {
+	if result.Status.Failed() {
 		return fmt.Errorf("create failed for %s (operation %s)", name, result.OperationID)
 	}
 
@@ -91,36 +85,7 @@ func waitForDatabase(ctx context.Context, rt *app.Runtime, operationID, name str
 	if strings.TrimSpace(operationID) == "" {
 		return nil
 	}
-	deadline := time.Now().Add(pollTimeout)
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	opID := strings.TrimSpace(operationID)
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return errOperationTimeout
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, opID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return errOperationFailed
-		case "succeeded":
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
-	}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	return err
 }

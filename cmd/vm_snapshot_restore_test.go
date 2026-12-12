@@ -110,7 +110,7 @@ func TestVMSnapshotRestoreOperation(t *testing.T) {
 			}
 			if tc.polledStatus != "" {
 				calls = append(calls, mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-1").
-					Return(api.Operation{Status: tc.polledStatus}, nil))
+					Return(api.Operation{Status: api.OperationStatus(tc.polledStatus)}, nil))
 			}
 			gomock.InOrder(calls...)
 

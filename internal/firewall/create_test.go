@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -163,6 +164,35 @@ func TestAttach_toVMWaitsAndReports(t *testing.T) {
 
 	require.NoError(t, firewall.Attach(context.Background(), rt, "web", "web-1", ""))
 	assert.Contains(t, out.String(), "Attached policy web to vm web-1")
+}
+
+func TestAttach_normalisesOperationStatus(t *testing.T) {
+	for _, tc := range []struct {
+		status  api.OperationStatus
+		wantErr string
+	}{
+		{status: " Succeeded "},
+		{status: "FAILED", wantErr: "the operation failed (vm-1)"},
+	} {
+		t.Run(string(tc.status), func(t *testing.T) {
+			mock := mocks.NewMockClientAPI(gomock.NewController(t))
+			mock.EXPECT().ListFirewallPolicies(gomock.Any(), "prod-team").Return([]api.FirewallPolicy{testPolicy()}, nil)
+			mock.EXPECT().ListVMs(gomock.Any(), "prod-team").Return([]api.VM{{UID: "vm-1", Name: "web-1", Slug: "web-1", Status: "running"}}, nil)
+			mock.EXPECT().AttachFirewallPolicy(gomock.Any(), "prod-team", "fw-1", api.FirewallAttachRequest{ResourceType: "vm", ResourceUID: "vm-1"}).Return(api.FirewallAttachResult{OperationID: "op-9"}, nil)
+			mock.EXPECT().GetOperation(gomock.Any(), "prod-team", "op-9").Return(api.Operation{UID: "op-9", ResourceUID: "vm-1", Status: tc.status}, nil)
+			rt, _ := newFirewallRuntime(t, mock)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			err := firewall.Attach(ctx, rt, "web", "web-1", "")
+
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.wantErr)
+		})
+	}
 }
 
 func TestAttach_unknownResourceFails(t *testing.T) {

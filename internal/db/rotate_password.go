@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -78,34 +79,12 @@ func RotatePassword(ctx context.Context, rt *app.Runtime, ref string, yes bool) 
 
 func waitForRotation(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + "'s password rotation to finish")
-
-	deadline := time.Now().Add(rotatePollTimeout)
-	ticker := time.NewTicker(rotatePollInterval)
-	defer ticker.Stop()
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for %s's password rotation", slug)
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return fmt.Errorf("password rotation failed for %s; the old password still works", slug)
-		case "succeeded":
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: rotatePollInterval, Timeout: rotatePollTimeout})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for %s's password rotation", slug)
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("password rotation failed for %s; the old password still works", slug)
 	}
+	return err
 }

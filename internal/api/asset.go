@@ -22,12 +22,12 @@ type AssetBucket struct {
 }
 
 type AssetBucketOperationResult struct {
-	OperationID string      `json:"operation_id"`
-	Bucket      AssetBucket `json:"bucket"`
-	Status      string      `json:"status"`
-	EventsURL   string      `json:"events_url"`
-	IsReplay    bool        `json:"is_replay"`
-	IsCompleted bool        `json:"is_completed,omitempty"`
+	OperationID string          `json:"operation_id"`
+	Bucket      AssetBucket     `json:"bucket"`
+	Status      OperationStatus `json:"status"`
+	EventsURL   string          `json:"events_url"`
+	IsReplay    bool            `json:"is_replay"`
+	IsCompleted bool            `json:"is_completed,omitempty"`
 }
 
 type CreateAssetBucketRequest struct {

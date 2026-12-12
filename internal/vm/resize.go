@@ -81,11 +81,10 @@ func Resize(ctx context.Context, rt *app.Runtime, ref, planRef string, yes bool)
 		failed:  fmt.Errorf("resize of %s failed (operation %s); check it with: rumpty vm get %s", target.Slug, opID, target.Slug),
 		maxWait: lifecyclePollTimeout,
 	}
-	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case api.OperationFailed:
+	if result.Status.Failed() {
 		return wait.failed
-	case api.OperationSucceeded:
-	default:
+	}
+	if !result.Status.Succeeded() {
 		spin.Update("Waiting for " + target.Slug + " to finish resizing")
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
 			return err

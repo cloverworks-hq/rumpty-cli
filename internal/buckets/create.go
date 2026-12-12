@@ -2,7 +2,6 @@ package buckets
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -15,11 +14,6 @@ import (
 const (
 	pollInterval = 2 * time.Second
 	pollTimeout  = 1 * time.Minute
-)
-
-var (
-	errOperationFailed  = errors.New("operation failed")
-	errOperationTimeout = errors.New("timed out")
 )
 
 func Create(ctx context.Context, rt *app.Runtime, name, visibility string) error {
@@ -43,7 +37,7 @@ func Create(ctx context.Context, rt *app.Runtime, name, visibility string) error
 	if result.OperationID == "" || result.Bucket.UID == "" {
 		return fmt.Errorf("create bucket %q: response did not include the bucket and operation IDs", name)
 	}
-	if result.Status == "failed" {
+	if result.Status.Failed() {
 		return fmt.Errorf("create failed for %s (operation %s)", name, result.OperationID)
 	}
 
@@ -62,36 +56,7 @@ func waitForBucket(ctx context.Context, rt *app.Runtime, operationID, name strin
 	}
 	spin.Update("Waiting for " + name + " to be ready")
 
-	deadline := time.Now().Add(pollTimeout)
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	opID := strings.TrimSpace(operationID)
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return errOperationTimeout
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, opID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return errOperationFailed
-		case "succeeded":
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
-	}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	return err
 }

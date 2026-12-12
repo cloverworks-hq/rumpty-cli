@@ -2,6 +2,7 @@ package vm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -112,36 +113,15 @@ func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string, 
 	if wait.maxWait == 0 {
 		wait.maxWait = exposePollTimeout
 	}
-	deadline := time.Now().Add(wait.maxWait)
-	ticker := time.NewTicker(exposePollInterval)
-	defer ticker.Stop()
-
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return wait.timeout
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case api.OperationSucceeded:
-			return nil
-		case api.OperationFailed:
-			return wait.failed
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: exposePollInterval, Timeout: wait.maxWait})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return wait.timeout
+	case errors.Is(err, api.ErrOperationFailed):
+		return wait.failed
 	}
+	return err
 }
 
 func appDisplayName(app *api.VMApp) string {

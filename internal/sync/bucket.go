@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -160,28 +161,12 @@ func waitForOperation(ctx context.Context, rt *app.Runtime, workspace, operation
 	if strings.TrimSpace(operationID) == "" {
 		return nil
 	}
-	deadline := time.Now().Add(keyPollTimeout)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for %s to become ready", what)
-		}
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "succeeded":
-			return nil
-		case "failed":
-			return fmt.Errorf("creating %s failed", what)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(keyPollInterval):
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: keyPollInterval, Timeout: keyPollTimeout})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for %s to become ready", what)
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("creating %s failed", what)
 	}
+	return err
 }

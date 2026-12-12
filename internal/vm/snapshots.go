@@ -96,11 +96,10 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) er
 		failed:  fmt.Errorf("failed to create snapshot %q of %s (operation %s)", name, target.Slug, opID),
 		maxWait: lifecyclePollTimeout,
 	}
-	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case api.OperationFailed:
+	if result.Status.Failed() {
 		return wait.failed
-	case api.OperationSucceeded:
-	default:
+	}
+	if !result.Status.Succeeded() {
 		spin.Update("Waiting for snapshot " + name)
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
 			return err
@@ -233,11 +232,10 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef st
 		failed:  fmt.Errorf("failed to restore %s from snapshot %q (operation %s)", target.Slug, label, opID),
 		maxWait: lifecyclePollTimeout,
 	}
-	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case api.OperationFailed:
+	if result.Status.Failed() {
 		return wait.failed
-	case api.OperationSucceeded:
-	default:
+	}
+	if !result.Status.Succeeded() {
 		spin.Update("Waiting for restore of " + target.Slug)
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
 			return err

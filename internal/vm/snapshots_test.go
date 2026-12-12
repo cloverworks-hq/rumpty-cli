@@ -136,7 +136,7 @@ func TestCreateSnapshot_operationResult(t *testing.T) {
 			find := mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{{UID: "vm-1", Slug: "web"}}, nil)
 			previous := mock.EXPECT().CreateVMSnapshot(gomock.Any(), "acme", "vm-1", "backup", gomock.Not("")).After(find).Return(tc.result, tc.requestErr)
 			for _, status := range tc.poll {
-				previous = mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-1").After(previous).Return(api.Operation{Status: status}, nil)
+				previous = mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-1").After(previous).Return(api.Operation{Status: api.OperationStatus(status)}, nil)
 			}
 			var out bytes.Buffer
 			rt := &app.Runtime{
