@@ -44,7 +44,7 @@ func Attach(ctx context.Context, rt *app.Runtime, volumeRef, vmRef string) error
 		spin.Stop()
 		return err
 	}
-	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, spin); err != nil {
+	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, "being attached to "+vm.Name, spin); err != nil {
 		return err
 	}
 	spin.Stop()
@@ -79,7 +79,7 @@ func Detach(ctx context.Context, rt *app.Runtime, volumeRef string) error {
 		spin.Stop()
 		return err
 	}
-	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, spin); err != nil {
+	if err := waitForVolume(ctx, rt, workspace, result.OperationID, target.Name, "being detached", spin); err != nil {
 		return err
 	}
 	spin.Stop()

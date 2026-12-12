@@ -18,9 +18,15 @@ const (
 
 // waitForPolicyApply polls a firewall.apply operation until it succeeds or
 // fails, so commands that change a policy report the real outcome.
-func waitForPolicyApply(ctx context.Context, rt *app.Runtime, workspace, operationID string, spin *term.Spinner) error {
+func waitForPolicyApply(ctx context.Context, rt *app.Runtime, workspace, operationID, policy string, spin *term.Spinner) error {
 	spin.Update("Applying the policy")
-	op, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: applyPollInterval, Timeout: applyPollTimeout})
+	var op api.Operation
+	still := app.StillRunning{What: "Policy " + policy + " is still being applied", Check: "rumpty firewall get " + policy}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		var err error
+		op, err = api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: applyPollInterval, Timeout: applyPollTimeout})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationFailed):
 		return fmt.Errorf("the operation failed (%s)", op.ResourceUID)
@@ -28,4 +34,11 @@ func waitForPolicyApply(ctx context.Context, rt *app.Runtime, workspace, operati
 		return fmt.Errorf("the apply operation %s did not finish in 90s (status %s)", operationID, op.Status)
 	}
 	return err
+}
+
+func policyHint(p *api.FirewallPolicy) string {
+	if p.Slug != "" {
+		return p.Slug
+	}
+	return p.Name
 }

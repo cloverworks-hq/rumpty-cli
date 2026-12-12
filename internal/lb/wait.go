@@ -17,6 +17,12 @@ const (
 	pollTimeout  = 10 * time.Minute
 )
 
+var stillDoing = map[string]string{
+	"create": "Load balancer %s is still being created",
+	"change": "The change to load balancer %s is still being applied",
+	"delete": "Load balancer %s is still being deleted",
+}
+
 // waitForChange waits for a queued change to finish and returns the load
 // balancer as it is afterwards.
 func waitForChange(ctx context.Context, rt *app.Runtime, result *api.LoadBalancerOperationResult, current *api.LoadBalancer, action, label string, spin *term.Spinner) (api.LoadBalancer, error) {
@@ -25,7 +31,7 @@ func waitForChange(ctx context.Context, rt *app.Runtime, result *api.LoadBalance
 	}
 	if !result.IsCompleted && strings.TrimSpace(result.OperationID) != "" {
 		spin.Update(fmt.Sprintf("Waiting for %s %s", lbName(current), label))
-		if err := waitForOperation(ctx, rt, result.OperationID); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, current, action, spin); err != nil {
 			return api.LoadBalancer{}, changeError(ctx, rt, current, action, err)
 		}
 	}
@@ -41,10 +47,13 @@ func waitForChange(ctx context.Context, rt *app.Runtime, result *api.LoadBalance
 	return lb, nil
 }
 
-func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string) error {
+func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string, lb *api.LoadBalancer, action string, spin *term.Spinner) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
-	return err
+	still := app.StillRunning{What: fmt.Sprintf(stillDoing[action], lbName(lb)), Check: "rumpty lb get " + lbRef(lb)}
+	return rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+		return err
+	})
 }
 
 // changeError explains a failed or stalled operation, using the load
@@ -64,6 +73,13 @@ func changeError(ctx context.Context, rt *app.Runtime, lb *api.LoadBalancer, act
 	default:
 		return err
 	}
+}
+
+func lbRef(lb *api.LoadBalancer) string {
+	if lb.Slug == "" && lb.Name == "" {
+		return lb.UID
+	}
+	return lbName(lb)
 }
 
 func failureError(lb *api.LoadBalancer, action string) error {

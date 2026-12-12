@@ -69,6 +69,10 @@ func TransportError(err error) error {
 		return apiErr
 	}
 
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+
 	switch {
 	case isTimeout(err):
 		rumptylog.Debug("API request timed out", "error", err)

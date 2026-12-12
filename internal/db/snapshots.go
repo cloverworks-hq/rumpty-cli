@@ -85,6 +85,20 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, ref, name string) erro
 	// Wait on the snapshot itself rather than the operation: its status is
 	// what users see.
 	spin.Update("Waiting for snapshot " + name)
+	still := app.StillRunning{What: "Snapshot " + name + " is still being taken", Check: "rumpty db snapshot ls " + target.Slug}
+	err = rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		return waitForSnapshot(ctx, rt, workspace, &target, name)
+	})
+	if err != nil {
+		return err
+	}
+	spin.Stop()
+	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Took snapshot %s of %s", name, target.Slug)+
+		term.Muted(w, " ("+term.Elapsed(time.Since(started))+")")))
+	return nil
+}
+
+func waitForSnapshot(ctx context.Context, rt *app.Runtime, workspace string, target *api.Database, name string) error {
 	deadline := time.Now().Add(snapshotPollTimeout)
 	ticker := time.NewTicker(snapshotPollInterval)
 	defer ticker.Stop()
@@ -99,9 +113,6 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, ref, name string) erro
 			}
 			switch strings.ToLower(snapshots[i].Status) {
 			case "available":
-				spin.Stop()
-				fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Took snapshot %s of %s", name, target.Slug)+
-					term.Muted(w, " ("+term.Elapsed(time.Since(started))+")")))
 				return nil
 			case "failed":
 				return fmt.Errorf("snapshot %s of %s failed", name, target.Slug)
@@ -168,6 +179,20 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, dbRef, snapshotRef st
 
 	// The database goes to provisioning while it restores, then back to ready.
 	spin.Update("Waiting for " + target.Slug + " to be ready")
+	still := app.StillRunning{What: target.Slug + " is still being restored from " + snapshot.Name, Check: "rumpty db info " + target.Slug}
+	err = rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		return waitForRestore(ctx, rt, workspace, &target, started)
+	})
+	if err != nil {
+		return err
+	}
+	spin.Stop()
+	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Restored %s from %s", target.Slug, snapshot.Name)+
+		term.Muted(w, " ("+term.Elapsed(time.Since(started))+")")))
+	return nil
+}
+
+func waitForRestore(ctx context.Context, rt *app.Runtime, workspace string, target *api.Database, started time.Time) error {
 	deadline := time.Now().Add(restorePollTimeout)
 	ticker := time.NewTicker(snapshotPollInterval)
 	defer ticker.Stop()
@@ -181,9 +206,6 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, dbRef, snapshotRef st
 		case status == "failed" || status == "error":
 			return fmt.Errorf("restore of %s failed; check it with: rumpty db info %s", target.Slug, target.Slug)
 		case status == "ready" && (seenBusy || time.Since(started) > 30*time.Second):
-			spin.Stop()
-			fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Restored %s from %s", target.Slug, snapshot.Name)+
-				term.Muted(w, " ("+term.Elapsed(time.Since(started))+")")))
 			return nil
 		case status != "ready":
 			seenBusy = true

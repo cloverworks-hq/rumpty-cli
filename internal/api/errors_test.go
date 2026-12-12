@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,4 +66,13 @@ func TestTransportError_hidesWrappedPath(t *testing.T) {
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "localhost")
 	assert.NotContains(t, err.Error(), "/v1/vms")
+}
+
+func TestTransportError_keepsCancellation(t *testing.T) {
+	t.Parallel()
+
+	raw := &url.Error{Op: "Get", URL: "http://localhost:8889/v1/workspaces/acme/operations/op-1", Err: context.Canceled}
+	err := api.TransportError(raw)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.NotContains(t, err.Error(), "localhost")
 }
