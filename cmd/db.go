@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
@@ -25,6 +27,8 @@ func newDBCmd(rt *app.Runtime) *cobra.Command {
 
 	cmd.AddCommand(newDBListCmd(rt))
 	cmd.AddCommand(newDBCreateCmd(rt))
+	cmd.AddCommand(newDBPlansCmd(rt))
+	cmd.AddCommand(newDBVersionsCmd(rt))
 	cmd.AddCommand(newDBDeleteCmd(rt))
 	cmd.AddCommand(newDBInfoCmd(rt))
 	cmd.AddCommand(newDBQueryCmd(rt))
@@ -64,6 +68,7 @@ func newDBCreateCmd(rt *app.Runtime) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create <name>",
 		Short: "Create a database",
+		Long:  "Create a database. Run `rumpty db versions` and `rumpty db plans --engine <engine>` to see the values --version and --plan take.",
 		Example: `  rumpty db create dev-db --engine postgres --version 17 --plan database-seed-olas-closet
   rumpty db create cache --engine redis  --version 8.1 --plan database-redis-playground-olas-closet`,
 		Args: cobra.ExactArgs(1),
@@ -75,11 +80,64 @@ func newDBCreateCmd(rt *app.Runtime) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&engine, "engine", "", "Database engine (postgres, mysql, redis)")
-	cmd.Flags().StringVar(&version, "version", "", "Engine version")
-	cmd.Flags().StringVar(&plan, "plan", "", "Plan slug")
+	cmd.Flags().StringVar(&version, "version", "", "Engine version (see rumpty db versions)")
+	cmd.Flags().StringVar(&plan, "plan", "", "Plan slug (see rumpty db plans)")
 	cmd.Flags().StringVar(&snapshot, "snapshot", "", "Create from a database snapshot UID")
 	cmd.Flags().BoolVar(&public, "public", false, "Grant a MySQL or Redis database a public hostname and port")
 	return cmd
+}
+
+func newDBPlansCmd(rt *app.Runtime) *cobra.Command {
+	var output, engine string
+	cmd := &cobra.Command{
+		Use:   "plans",
+		Short: "List database plans with their size and monthly price",
+		Long: "List database plans with their size and monthly price. Plans are per engine and zone: " +
+			"pass a value from the PLAN column to `rumpty db create --plan` with the same --engine.",
+		Example: `  rumpty db plans
+  rumpty db plans --engine postgres
+  rumpty db plans -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			return db.Plans(cmd.Context(), rt, engine, format)
+		},
+	}
+	addEngineFlag(cmd, &engine)
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDBVersionsCmd(rt *app.Runtime) *cobra.Command {
+	var output, engine string
+	cmd := &cobra.Command{
+		Use:   "versions",
+		Short: "List the engine versions databases can be created with",
+		Long: "List the engine versions databases can be created with. " +
+			"Pass the ENGINE and VERSION columns to `rumpty db create --engine <engine> --version <version>`. The redis engine runs Valkey, a Redis-compatible server.",
+		Example: `  rumpty db versions
+  rumpty db versions --engine mysql
+  rumpty db versions -o json`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(output)
+			if err != nil {
+				return err
+			}
+			return db.Versions(cmd.Context(), rt, engine, format)
+		},
+	}
+	addEngineFlag(cmd, &engine)
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func addEngineFlag(cmd *cobra.Command, value *string) {
+	cmd.Flags().StringVar(value, "engine", "", "Only show this engine ("+strings.Join(db.Engines, ", ")+")")
+	_ = cmd.RegisterFlagCompletionFunc("engine", cobra.FixedCompletions(db.Engines, cobra.ShellCompDirectiveNoFileComp))
 }
 
 func newDBDeleteCmd(rt *app.Runtime) *cobra.Command {

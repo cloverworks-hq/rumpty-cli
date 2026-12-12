@@ -48,6 +48,39 @@ func TestClient_ListDatabasePlans_nullDataIsEmpty(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func TestClient_ListDatabaseVersions(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/databases/versions", r.URL.Path)
+		assert.Equal(t, http.MethodGet, r.Method)
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", []map[string]any{
+			{"uid": "v-1", "engine": "postgres", "version": "17", "architecture": "amd64", "available": true},
+			{"engine": "redis", "version": "8.1", "available": true},
+		}))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").ListDatabaseVersions(context.Background())
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, api.DatabaseVersion{UID: "v-1", Engine: "postgres", Version: "17", Architecture: "amd64", Available: true}, got[0])
+	assert.Equal(t, "8.1", got[1].Version)
+	assert.Empty(t, got[1].Architecture)
+}
+
+func TestClient_ListDatabaseVersions_nullDataIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", nil))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").ListDatabaseVersions(context.Background())
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
+}
+
 func TestClient_ResizeDatabase(t *testing.T) {
 	t.Parallel()
 

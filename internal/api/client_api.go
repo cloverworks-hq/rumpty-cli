@@ -119,6 +119,7 @@ type ClientAPI interface {
 	GetDatabaseCredentials(ctx context.Context, workspace, dbUID string) (DatabaseCredentials, error)
 	RunDatabaseQuery(ctx context.Context, workspace, dbUID, statement string, redisDB int) (DatabaseQueryResult, error)
 	ListDatabasePlans(ctx context.Context) ([]DatabasePlan, error)
+	ListDatabaseVersions(ctx context.Context) ([]DatabaseVersion, error)
 	ResizeDatabase(ctx context.Context, workspace, dbUID, planSlug, idempotency string) (DatabaseOperationResult, error)
 	RotateDatabasePassword(ctx context.Context, workspace, dbUID, idempotency string) (DatabaseOperationResult, error)
 }
