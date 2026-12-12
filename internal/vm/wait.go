@@ -45,7 +45,7 @@ func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 		}
 
 		settled, err := operationSettled(ctx, rt, workspace, opID)
-		if errors.Is(err, errOperationFailed) {
+		if errors.Is(err, api.ErrOperationFailed) {
 			return fmt.Errorf("%s failed for %s", action, name)
 		}
 		if err != nil {
@@ -66,8 +66,6 @@ func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 	}
 }
 
-var errOperationFailed = errors.New("operation failed")
-
 func operationSettled(ctx context.Context, rt *app.Runtime, workspace, opID string) (bool, error) {
 	if opID == "" {
 		return true, nil
@@ -76,13 +74,10 @@ func operationSettled(ctx context.Context, rt *app.Runtime, workspace, opID stri
 	if err != nil {
 		return false, err
 	}
-	switch strings.ToLower(strings.TrimSpace(op.Status)) {
-	case api.OperationFailed:
-		return false, errOperationFailed
-	case api.OperationSucceeded:
-		return true, nil
+	if op.Status.Failed() {
+		return false, api.ErrOperationFailed
 	}
-	return false, nil
+	return op.Status.Succeeded(), nil
 }
 
 func createdVMRunning(ctx context.Context, rt *app.Runtime, workspace, uid string) (bool, error) {

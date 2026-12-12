@@ -2,6 +2,7 @@ package buckets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -80,33 +81,14 @@ func CreateKey(ctx context.Context, rt *app.Runtime, bucketRef, name string, per
 // waitKeyOperation polls the key's provisioning operation until it succeeds
 // or fails.
 func waitKeyOperation(ctx context.Context, rt *app.Runtime, workspace, operationID string) error {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	deadline := time.Now().Add(time.Minute)
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for the access key to become active; the secret is already saved above")
-		}
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return fmt.Errorf("access key provisioning failed")
-		case "succeeded":
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: time.Second, Timeout: time.Minute})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for the access key to become active; the secret is already saved above")
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("access key provisioning failed")
 	}
+	return err
 }
 
 // RevokeKey revokes one access key of a bucket, resolved from the key's

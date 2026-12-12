@@ -26,9 +26,9 @@ type Database struct {
 
 // DatabaseOperationResult is returned when a database operation is queued.
 type DatabaseOperationResult struct {
-	OperationID string   `json:"operation_id"`
-	Database    Database `json:"database"`
-	Status      string   `json:"status"`
+	OperationID string          `json:"operation_id"`
+	Database    Database        `json:"database"`
+	Status      OperationStatus `json:"status"`
 }
 
 type CreateDatabaseRequest struct {

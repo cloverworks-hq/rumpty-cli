@@ -38,7 +38,7 @@ func List(ctx context.Context, rt *app.Runtime, limit int, format term.OutputFor
 	table := term.NewTable(w, "ID", "ACTION", "RESOURCE", "STATUS", "CREATED")
 	for i := range operations {
 		op := &operations[i]
-		table.Row(op.UID, op.Action, resource(op), term.StatusBadge(w, op.Status), ago(op.CreatedAt, time.Now()))
+		table.Row(op.UID, op.Action, resource(op), term.StatusBadge(w, string(op.Status)), ago(op.CreatedAt, time.Now()))
 	}
 	if err := table.Render(); err != nil {
 		return err
@@ -69,7 +69,7 @@ func Get(ctx context.Context, rt *app.Runtime, id string, format term.OutputForm
 	field("ID", op.UID)
 	field("Action", op.Action)
 	field("Resource", resource(&op))
-	field("Status", term.StatusBadge(w, op.Status))
+	field("Status", term.StatusBadge(w, string(op.Status)))
 	field("Created", ago(op.CreatedAt, now))
 	if op.StartedAt != "" {
 		field("Started", ago(op.StartedAt, now))

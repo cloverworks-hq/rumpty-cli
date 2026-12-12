@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -63,34 +64,12 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 
 func waitForDelete(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + " to be deleted")
-
-	deadline := time.Now().Add(deletePollTimeout)
-	ticker := time.NewTicker(deletePollInterval)
-	defer ticker.Stop()
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for %s to be deleted", slug)
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return fmt.Errorf("delete failed for %s", slug)
-		case "succeeded":
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: deletePollInterval, Timeout: deletePollTimeout})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for %s to be deleted", slug)
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("delete failed for %s", slug)
 	}
+	return err
 }

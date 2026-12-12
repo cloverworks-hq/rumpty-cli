@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -171,32 +172,16 @@ func memory(mib int) string {
 
 func waitForResize(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + " to finish resizing")
-
-	deadline := time.Now().Add(resizePollTimeout)
-	ticker := time.NewTicker(resizePollInterval)
-	defer ticker.Stop()
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return fmt.Errorf("check the resize of %s: %w", slug, err)
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return fmt.Errorf("resize of %s failed; check it with: rumpty db info %s", slug, slug)
-		case "succeeded":
-			return nil
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for %s to resize; check it with: rumpty db info %s", slug, slug)
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: resizePollInterval, Timeout: resizePollTimeout})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for %s to resize; check it with: rumpty db info %s", slug, slug)
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("resize of %s failed; check it with: rumpty db info %s", slug, slug)
+	case ctx.Err() != nil:
+		return err
 	}
+	return fmt.Errorf("check the resize of %s: %w", slug, err)
 }

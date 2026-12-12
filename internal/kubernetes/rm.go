@@ -2,6 +2,7 @@ package kubernetes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -70,35 +71,14 @@ func waitForCluster(ctx context.Context, rt *app.Runtime, workspace, operationID
 	}
 	spin.Update("Waiting for " + name)
 
-	deadline := time.Now().Add(pollTimeout)
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for cluster %s", name)
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "failed":
-			return fmt.Errorf("operation failed for cluster %s", name)
-		case "succeeded":
-			return nil
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	switch {
+	case errors.Is(err, api.ErrOperationTimeout):
+		return fmt.Errorf("timed out waiting for cluster %s", name)
+	case errors.Is(err, api.ErrOperationFailed):
+		return fmt.Errorf("operation failed for cluster %s", name)
 	}
+	return err
 }
 
 func findCluster(clusters []api.Cluster, ref, workspaceSlug string) (api.Cluster, error) {

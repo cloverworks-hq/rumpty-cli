@@ -17,11 +17,6 @@ const (
 	pollTimeout  = 10 * time.Minute
 )
 
-var (
-	errOperationFailed  = errors.New("operation failed")
-	errOperationTimeout = errors.New("timed out")
-)
-
 // waitForChange waits for a queued change to finish and returns the load
 // balancer as it is afterwards.
 func waitForChange(ctx context.Context, rt *app.Runtime, result *api.LoadBalancerOperationResult, current *api.LoadBalancer, action, label string, spin *term.Spinner) (api.LoadBalancer, error) {
@@ -47,47 +42,20 @@ func waitForChange(ctx context.Context, rt *app.Runtime, result *api.LoadBalance
 }
 
 func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string) error {
-	deadline := time.Now().Add(pollTimeout)
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
-
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if time.Now().After(deadline) {
-			return errOperationTimeout
-		}
-
-		op, err := rt.API().GetOperation(ctx, workspace, operationID)
-		if err != nil {
-			return err
-		}
-		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "succeeded":
-			return nil
-		case "failed":
-			return errOperationFailed
-		}
-
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-		}
-	}
+	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+	return err
 }
 
 // changeError explains a failed or stalled operation, using the load
 // balancer's last_failure when the server recorded one.
 func changeError(ctx context.Context, rt *app.Runtime, lb *api.LoadBalancer, action string, err error) error {
 	switch {
-	case errors.Is(err, errOperationTimeout) && action == "delete":
+	case errors.Is(err, api.ErrOperationTimeout) && action == "delete":
 		return fmt.Errorf("delete of %s was accepted and billing has stopped, but routing is still being removed; check with: rumpty lb ls", lbName(lb))
-	case errors.Is(err, errOperationTimeout):
+	case errors.Is(err, api.ErrOperationTimeout):
 		return fmt.Errorf("timed out waiting for %s on %s; check progress with: rumpty lb get %s", action, lbName(lb), lbName(lb))
-	case errors.Is(err, errOperationFailed):
+	case errors.Is(err, api.ErrOperationFailed):
 		workspace := strings.TrimSpace(rt.Config.Workspace)
 		if latest, getErr := rt.API().GetLoadBalancer(ctx, workspace, lb.UID); getErr == nil {
 			return failureError(&latest, action)

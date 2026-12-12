@@ -30,7 +30,7 @@ func runtime(mock *mocks.MockClientAPI, out io.Writer) *app.Runtime {
 }
 
 func opAt(id, action, status string, age time.Duration) api.Operation {
-	return api.Operation{UID: id, Action: action, Status: status, ResourceType: "vm", ResourceName: "web-1",
+	return api.Operation{UID: id, Action: action, Status: api.OperationStatus(status), ResourceType: "vm", ResourceName: "web-1",
 		CreatedAt: time.Now().Add(-age).UTC().Format(time.RFC3339)}
 }
 

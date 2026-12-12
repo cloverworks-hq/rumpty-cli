@@ -21,7 +21,7 @@ func Create(ctx context.Context, rt *app.Runtime, req *api.CreateVMRequest, wait
 	if result.OperationID == "" || result.VMUID == "" {
 		return fmt.Errorf("create VM %q: response did not include the VM and operation IDs", req.Name)
 	}
-	if result.Status == api.OperationFailed {
+	if result.Status.Failed() {
 		return fmt.Errorf("create failed for %s (operation %s)", req.Name, result.OperationID)
 	}
 

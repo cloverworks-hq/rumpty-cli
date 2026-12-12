@@ -1,5 +1,7 @@
 package api
 
+import "strings"
+
 type CertRequest struct {
 	VM        string `json:"vm"`
 	Username  string `json:"username,omitempty"`
@@ -45,22 +47,34 @@ type User struct {
 	Verified bool   `json:"verified"`
 }
 
+type OperationStatus string
+
 const (
-	OperationSucceeded = "succeeded"
-	OperationFailed    = "failed"
+	OperationSucceeded OperationStatus = "succeeded"
+	OperationFailed    OperationStatus = "failed"
 )
 
+func (s OperationStatus) Normalize() OperationStatus {
+	return OperationStatus(strings.ToLower(strings.TrimSpace(string(s))))
+}
+
+func (s OperationStatus) Succeeded() bool { return s.Normalize() == OperationSucceeded }
+
+func (s OperationStatus) Failed() bool { return s.Normalize() == OperationFailed }
+
+func (s OperationStatus) Done() bool { return s.Succeeded() || s.Failed() }
+
 type Operation struct {
-	UID          string `json:"uid"`
-	ResourceType string `json:"resource_type"`
-	ResourceUID  string `json:"resource_uid"`
-	ResourceName string `json:"resource_name"`
-	Action       string `json:"action"`
-	Status       string `json:"status"`
-	StartedAt    string `json:"started_at,omitempty"`
-	FinishedAt   string `json:"finished_at,omitempty"`
-	CreatedAt    string `json:"created_at"`
-	EventsURL    string `json:"events_url"`
+	UID          string          `json:"uid"`
+	ResourceType string          `json:"resource_type"`
+	ResourceUID  string          `json:"resource_uid"`
+	ResourceName string          `json:"resource_name"`
+	Action       string          `json:"action"`
+	Status       OperationStatus `json:"status"`
+	StartedAt    string          `json:"started_at,omitempty"`
+	FinishedAt   string          `json:"finished_at,omitempty"`
+	CreatedAt    string          `json:"created_at"`
+	EventsURL    string          `json:"events_url"`
 }
 
 type CreateVMRequest struct {
@@ -73,14 +87,14 @@ type CreateVMRequest struct {
 }
 
 type VMOperationResult struct {
-	OperationID string `json:"operation_id"`
-	VMUID       string `json:"vm_uid"`
-	Name        string `json:"name"`
-	Action      string `json:"action"`
-	Status      string `json:"status"`
-	EventsURL   string `json:"events_url"`
-	IsReplay    bool   `json:"is_replay"`
-	IsCompleted bool   `json:"is_completed,omitempty"`
+	OperationID string          `json:"operation_id"`
+	VMUID       string          `json:"vm_uid"`
+	Name        string          `json:"name"`
+	Action      string          `json:"action"`
+	Status      OperationStatus `json:"status"`
+	EventsURL   string          `json:"events_url"`
+	IsReplay    bool            `json:"is_replay"`
+	IsCompleted bool            `json:"is_completed,omitempty"`
 }
 
 type ExposeVMAppRequest struct {
