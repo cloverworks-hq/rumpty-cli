@@ -115,8 +115,12 @@ func VerifyDomain(ctx context.Context, rt *app.Runtime, vmRef, domainRef string)
 		wait := operationWait{
 			timeout: fmt.Errorf("timed out waiting for %s to go live on %s", domain.DomainName, target.Slug),
 			failed:  fmt.Errorf("failed to put %s live on %s", domain.DomainName, target.Slug),
+			still: app.StillRunning{
+				What:  fmt.Sprintf("%s is still going live on %s", domain.DomainName, target.Slug),
+				Check: "rumpty vm domain ls " + target.Slug,
+			},
 		}
-		if err := waitForOperation(ctx, rt, result.OperationID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, wait, spin); err != nil {
 			return err
 		}
 	}
@@ -181,7 +185,14 @@ func DeleteDomain(ctx context.Context, rt *app.Runtime, vmRef, domainRef string,
 	}
 	if !result.IsCompleted {
 		spin.Update("Waiting for " + domain.DomainName + " to be removed")
-		if err := waitForDomainGone(ctx, rt, target, domain); err != nil {
+		still := app.StillRunning{
+			What:  fmt.Sprintf("%s is still being removed from %s", domain.DomainName, target.Slug),
+			Check: "rumpty vm domain ls " + target.Slug,
+		}
+		err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+			return waitForDomainGone(ctx, rt, target, domain)
+		})
+		if err != nil {
 			return err
 		}
 	}

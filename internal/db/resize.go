@@ -172,7 +172,11 @@ func memory(mib int) string {
 
 func waitForResize(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + " to finish resizing")
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: resizePollInterval, Timeout: resizePollTimeout})
+	still := app.StillRunning{What: slug + " is still resizing", Check: "rumpty db info " + slug}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: resizePollInterval, Timeout: resizePollTimeout})
+		return err
+	})
 	switch {
 	case err == nil:
 		return nil

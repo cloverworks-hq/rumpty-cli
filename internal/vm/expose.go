@@ -52,8 +52,12 @@ func Expose(ctx context.Context, rt *app.Runtime, ref string, port int, name str
 		wait := operationWait{
 			timeout: fmt.Errorf("timed out waiting for %s to become reachable on %s", appName, target.Slug),
 			failed:  fmt.Errorf("expose failed for %s on %s", appName, target.Slug),
+			still: app.StillRunning{
+				What:  fmt.Sprintf("%s is still being exposed on %s", appName, target.Slug),
+				Check: "rumpty vm expose ls " + target.Slug,
+			},
 		}
-		if err := waitForOperation(ctx, rt, result.OperationID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, wait, spin); err != nil {
 			return err
 		}
 	}
@@ -92,8 +96,12 @@ func Unexpose(ctx context.Context, rt *app.Runtime, ref string, name string) err
 		wait := operationWait{
 			timeout: fmt.Errorf("timed out waiting for %s to be removed from %s", appName, target.Slug),
 			failed:  fmt.Errorf("failed to remove %s from %s", appName, target.Slug),
+			still: app.StillRunning{
+				What:  fmt.Sprintf("%s is still being removed from %s", appName, target.Slug),
+				Check: "rumpty vm expose ls " + target.Slug,
+			},
 		}
-		if err := waitForOperation(ctx, rt, result.OperationID, wait); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, wait, spin); err != nil {
 			return err
 		}
 	}
@@ -107,14 +115,18 @@ type operationWait struct {
 	timeout error
 	failed  error
 	maxWait time.Duration
+	still   app.StillRunning
 }
 
-func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string, wait operationWait) error {
+func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string, wait operationWait, spin *term.Spinner) error {
 	if wait.maxWait == 0 {
 		wait.maxWait = exposePollTimeout
 	}
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: exposePollInterval, Timeout: wait.maxWait})
+	err := rt.Wait(ctx, spin, wait.still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: exposePollInterval, Timeout: wait.maxWait})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationTimeout):
 		return wait.timeout

@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -115,13 +117,13 @@ inspect it with "rumpty sync status" and end it with "rumpty sync stop".`,
 			case daemonRun:
 				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 				defer stop()
-				return sync.RunDaemon(ctx, rt, &opts)
+				return quietOnCancel(ctx, sync.RunDaemon(ctx, rt, &opts))
 			case daemon:
 				return sync.SpawnDaemon(rt, &opts)
 			case watch:
 				ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 				defer stop()
-				return sync.Watch(ctx, rt, &opts)
+				return quietOnCancel(ctx, sync.Watch(ctx, rt, &opts))
 			default:
 				return sync.Run(cmd.Context(), rt, &opts)
 			}
@@ -213,4 +215,11 @@ func defaultBucketName(localPath string) string {
 		return ""
 	}
 	return base
+}
+
+func quietOnCancel(ctx context.Context, err error) error {
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
 }

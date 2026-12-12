@@ -79,7 +79,11 @@ func RotatePassword(ctx context.Context, rt *app.Runtime, ref string, yes bool) 
 
 func waitForRotation(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + "'s password rotation to finish")
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: rotatePollInterval, Timeout: rotatePollTimeout})
+	still := app.StillRunning{What: "The password rotation for " + slug + " is still running", Check: "rumpty db info " + slug}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: rotatePollInterval, Timeout: rotatePollTimeout})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationTimeout):
 		return fmt.Errorf("timed out waiting for %s's password rotation", slug)

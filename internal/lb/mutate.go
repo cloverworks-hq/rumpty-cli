@@ -162,7 +162,7 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 	}
 	if !result.IsCompleted && strings.TrimSpace(result.OperationID) != "" {
 		spin.Update(fmt.Sprintf("Waiting for %s to be deleted", lbName(&target)))
-		if err := waitForOperation(ctx, rt, result.OperationID); err != nil {
+		if err := waitForOperation(ctx, rt, result.OperationID, &target, "delete", spin); err != nil {
 			return changeError(ctx, rt, &target, "delete", err)
 		}
 	}

@@ -64,7 +64,11 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 
 func waitForDelete(ctx context.Context, rt *app.Runtime, workspace, operationID, slug string, spin *term.Spinner) error {
 	spin.Update("Waiting for " + slug + " to be deleted")
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: deletePollInterval, Timeout: deletePollTimeout})
+	still := app.StillRunning{What: "Database " + slug + " is still being deleted", Check: "rumpty db ls"}
+	err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, operationID, api.WaitOptions{Interval: deletePollInterval, Timeout: deletePollTimeout})
+		return err
+	})
 	switch {
 	case errors.Is(err, api.ErrOperationTimeout):
 		return fmt.Errorf("timed out waiting for %s to be deleted", slug)

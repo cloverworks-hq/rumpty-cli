@@ -30,7 +30,13 @@ func waitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 	if action.waitFor != untilCreated {
 		spin.Update(action.waitLabel(name))
 	}
+	return rt.Wait(ctx, spin, action.stillRunning(name), func(ctx context.Context) error {
+		return pollLifecycle(ctx, rt, workspace, target, action, operationID)
+	})
+}
 
+func pollLifecycle(ctx context.Context, rt *app.Runtime, workspace string, target *api.VM, action *lifecycleAction, operationID string) error {
+	name := action.subject(target)
 	deadline := time.Now().Add(lifecyclePollTimeout)
 	ticker := time.NewTicker(lifecyclePollInterval)
 	defer ticker.Stop()
