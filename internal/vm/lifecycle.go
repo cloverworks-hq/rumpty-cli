@@ -22,6 +22,7 @@ type lifecycleAction struct {
 	wait      string
 	done      string
 	requested string
+	still     string
 	target    string
 	mustBe    string
 	waitFor   completion
@@ -33,6 +34,7 @@ var (
 		progress: "Creating %s",
 		wait:     "Waiting for %s to start",
 		done:     "Created %s",
+		still:    "VM %s is still being created",
 		waitFor:  untilCreated,
 	}
 	actionStart = &lifecycleAction{
@@ -40,6 +42,7 @@ var (
 		progress: "Starting %s",
 		wait:     "Waiting for %s to start",
 		done:     "Started %s",
+		still:    "%s is still starting",
 		target:   api.VMStatusRunning,
 	}
 	actionStop = &lifecycleAction{
@@ -47,6 +50,7 @@ var (
 		progress: "Stopping %s",
 		wait:     "Waiting for %s to stop",
 		done:     "Stopped %s",
+		still:    "%s is still stopping",
 		target:   api.VMStatusStopped,
 	}
 	actionReboot = &lifecycleAction{
@@ -55,6 +59,7 @@ var (
 		wait:      "Waiting for %s to reboot",
 		done:      "Rebooted %s",
 		requested: "Reboot requested for %s",
+		still:     "%s is still rebooting",
 		target:    api.VMStatusRunning,
 		mustBe:    api.VMStatusRunning,
 	}
@@ -63,6 +68,7 @@ var (
 		progress: "Deleting %s",
 		wait:     "Waiting for %s to be deleted",
 		done:     "Deleted %s",
+		still:    "%s is still being deleted",
 		waitFor:  untilGone,
 	}
 )
@@ -74,6 +80,10 @@ func (a *lifecycleAction) progressLabel(slug string) string { return fmt.Sprintf
 func (a *lifecycleAction) waitLabel(slug string) string { return fmt.Sprintf(a.wait, slug) }
 
 func (a *lifecycleAction) doneLabel(slug string) string { return fmt.Sprintf(a.done, slug) }
+
+func (a *lifecycleAction) stillRunning(name string) app.StillRunning {
+	return app.StillRunning{What: fmt.Sprintf(a.still, name), Check: "rumpty vm get " + name}
+}
 
 func (a *lifecycleAction) subject(vm *api.VM) string {
 	if a.waitFor == untilCreated {

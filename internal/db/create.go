@@ -86,6 +86,9 @@ func waitForDatabase(ctx context.Context, rt *app.Runtime, operationID, name str
 		return nil
 	}
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
-	return err
+	still := app.StillRunning{What: "Database " + name + " is still being created", Check: "rumpty db info " + name}
+	return rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+		_, err := api.WaitOperation(ctx, rt.API(), workspace, strings.TrimSpace(operationID), api.WaitOptions{Interval: pollInterval, Timeout: pollTimeout})
+		return err
+	})
 }

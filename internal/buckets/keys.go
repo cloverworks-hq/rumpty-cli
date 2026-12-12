@@ -69,7 +69,11 @@ func CreateKey(ctx context.Context, rt *app.Runtime, bucketRef, name string, per
 	}
 	if strings.TrimSpace(result.OperationID) != "" {
 		spin = term.StartLoading(w, "Waiting for the key to become active")
-		if err := waitKeyOperation(ctx, rt, workspace, result.OperationID); err != nil {
+		still := app.StillRunning{What: "Access key " + result.Name + " is still being activated", Check: "rumpty bucket keys ls " + bucket.Name}
+		err := rt.Wait(ctx, spin, still, func(ctx context.Context) error {
+			return waitKeyOperation(ctx, rt, workspace, result.OperationID)
+		})
+		if err != nil {
 			return err
 		}
 		spin.Stop()

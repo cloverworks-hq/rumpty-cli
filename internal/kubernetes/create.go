@@ -38,37 +38,49 @@ func Create(ctx context.Context, rt *app.Runtime, name string, opts CreateOpts) 
 		spin.Stop()
 		return err
 	}
-	if err := waitForCluster(ctx, rt, workspace, result.OperationID, name, spin); err != nil {
+	if err := waitForCluster(ctx, rt, workspace, result.OperationID, name, "being created", spin); err != nil {
 		return err
 	}
 
 	spin.Update("Waiting for " + name + " to be ready")
+	var cluster api.Cluster
+	err = rt.Wait(ctx, spin, clusterStill(name, "being created"), func(ctx context.Context) error {
+		var err error
+		cluster, err = waitForRunning(ctx, rt, workspace, result.Cluster.UID, name)
+		return err
+	})
+	spin.Stop()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, fmt.Sprintf("Cluster %s is running (endpoint %s)", cluster.Name, cluster.Endpoint)))
+	return nil
+}
+
+func waitForRunning(ctx context.Context, rt *app.Runtime, workspace, uid, name string) (api.Cluster, error) {
 	deadline := time.Now().Add(pollTimeout)
 	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return api.Cluster{}, err
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("timed out waiting for cluster %s to become ready", name)
+			return api.Cluster{}, fmt.Errorf("timed out waiting for cluster %s to become ready", name)
 		}
-		cluster, err := rt.API().GetCluster(ctx, workspace, result.Cluster.UID)
+		cluster, err := rt.API().GetCluster(ctx, workspace, uid)
 		if err != nil {
-			return err
+			return api.Cluster{}, err
 		}
 		switch strings.ToLower(strings.TrimSpace(cluster.Status)) {
 		case "running":
-			spin.Stop()
-			fmt.Fprintln(rt.Streams.Out, term.Success(rt.Streams.Out, fmt.Sprintf("Cluster %s is running (endpoint %s)", cluster.Name, cluster.Endpoint)))
-			return nil
+			return cluster, nil
 		case "failed":
-			spin.Stop()
-			return fmt.Errorf("cluster %s failed to provision", name)
+			return api.Cluster{}, fmt.Errorf("cluster %s failed to provision", name)
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return api.Cluster{}, ctx.Err()
 		case <-ticker.C:
 		}
 	}
