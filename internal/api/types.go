@@ -45,6 +45,11 @@ type User struct {
 	Verified bool   `json:"verified"`
 }
 
+const (
+	OperationSucceeded = "succeeded"
+	OperationFailed    = "failed"
+)
+
 type Operation struct {
 	UID          string `json:"uid"`
 	ResourceType string `json:"resource_type"`
@@ -86,6 +91,8 @@ type ExposeVMAppRequest struct {
 
 // VMSnapshot is one snapshot of a VM. Only an "available" snapshot can be
 // restored or used to create a VM; ConsumedBytes is 0 until it is ready.
+const SnapshotAvailable = "available"
+
 type VMSnapshot struct {
 	UID           string `json:"uid"`
 	VMUID         string `json:"vm_uid"`
@@ -133,6 +140,14 @@ type UnexposeVMAppResult struct {
 	IsReplay    bool   `json:"is_replay"`
 	IsCompleted bool   `json:"is_completed,omitempty"`
 }
+
+const (
+	VMStatusRunning  = "running"
+	VMStatusStopped  = "stopped"
+	VMStatusFailed   = "failed"
+	VMStatusDeleting = "deleting"
+	VMStatusDeleted  = "deleted"
+)
 
 type VM struct {
 	UID           string `json:"uid"`

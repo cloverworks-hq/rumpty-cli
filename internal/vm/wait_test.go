@@ -8,12 +8,12 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
 )
 
-func TestVMHasTargetStatus(t *testing.T) {
+func TestLifecycleActionReached(t *testing.T) {
 	t.Parallel()
 
 	stopped := api.VM{DisplayStatus: "stopped"}
 	running := api.VM{DisplayStatus: "running"}
-	assert.True(t, vmHasTargetStatus("stop", &stopped))
-	assert.True(t, vmHasTargetStatus("start", &api.VM{Status: "running"}))
-	assert.False(t, vmHasTargetStatus("stop", &running))
+	assert.True(t, actionStop.reached(&stopped))
+	assert.True(t, actionStart.reached(&api.VM{Status: "running"}))
+	assert.False(t, actionStop.reached(&running))
 }

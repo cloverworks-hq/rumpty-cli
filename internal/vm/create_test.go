@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -47,4 +48,28 @@ func TestCreate_waitChecksNewVMByUID(t *testing.T) {
 	require.ErrorIs(t, vm.Create(ctx, rt, req, true), context.Canceled)
 	assert.Contains(t, out.String(), "operation op-1")
 	assert.NotContains(t, out.String(), "is running")
+}
+
+func TestCreate_waitLabelPrintedOnceWhenNotATerminal(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	mock := mocks.NewMockClientAPI(gomock.NewController(t))
+	req := &api.CreateVMRequest{Name: "web", PlanSlug: "micro", ImageSlug: "ubuntu-2604-lts", SSHKeyUIDs: []string{"key-1"}}
+	gomock.InOrder(
+		mock.EXPECT().CreateVM(gomock.Any(), "acme", req, gomock.Any()).Return(api.VMOperationResult{
+			VMUID: "vm-1", OperationID: "op-1", Status: "queued",
+		}, nil),
+		mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-1").DoAndReturn(func(context.Context, string, string) (api.Operation, error) {
+			cancel()
+			return api.Operation{Status: "running"}, nil
+		}),
+	)
+	var errOut bytes.Buffer
+	rt := &app.Runtime{
+		Config:    &config.Config{Workspace: "acme"},
+		Streams:   term.Streams{Out: io.Discard, ErrOut: &errOut},
+		APIClient: mock,
+	}
+	require.ErrorIs(t, vm.Create(ctx, rt, req, true), context.Canceled)
+	assert.Equal(t, 1, strings.Count(errOut.String(), "Waiting for web to start"))
 }

@@ -97,9 +97,9 @@ func CreateSnapshot(ctx context.Context, rt *app.Runtime, vmRef, name string) er
 		maxWait: lifecyclePollTimeout,
 	}
 	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case "failed":
+	case api.OperationFailed:
 		return wait.failed
-	case "succeeded":
+	case api.OperationSucceeded:
 	default:
 		spin.Update("Waiting for snapshot " + name)
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
@@ -200,7 +200,7 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef st
 		return err
 	}
 	label := snapshotName(snapshot)
-	if snapshot.Status != "available" {
+	if snapshot.Status != api.SnapshotAvailable {
 		return fmt.Errorf("snapshot %q of %s must be available to restore (status: %s)", label, target.Slug, orDash(snapshot.Status))
 	}
 
@@ -234,9 +234,9 @@ func RestoreSnapshot(ctx context.Context, rt *app.Runtime, vmRef, snapshotRef st
 		maxWait: lifecyclePollTimeout,
 	}
 	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case "failed":
+	case api.OperationFailed:
 		return wait.failed
-	case "succeeded":
+	case api.OperationSucceeded:
 	default:
 		spin.Update("Waiting for restore of " + target.Slug)
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
