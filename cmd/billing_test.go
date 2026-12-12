@@ -70,3 +70,23 @@ func TestBilling_invoicesStillWorks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "No invoices yet.")
 }
+
+func TestBillingInvoicesDownload_savesPDF(t *testing.T) {
+	t.Chdir(t.TempDir())
+	out, err := runBilling(t, func(m *mocks.MockClientAPIMockRecorder) {
+		m.ListInvoices(gomock.Any()).Return([]api.Invoice{{UID: "inv-1", Number: "INV-2026-000123"}}, nil)
+		m.DownloadInvoicePDF(gomock.Any(), "inv-1").Return([]byte("%PDF-1.7\n"), nil)
+	}, "invoices", "download", "INV-2026-000123", "--output", "october.pdf")
+	require.NoError(t, err)
+	assert.Contains(t, out, "Saved invoice INV-2026-000123 to october.pdf")
+	assert.FileExists(t, "october.pdf")
+}
+
+func TestBillingInvoicesDownload_needsOneInvoice(t *testing.T) {
+	_, err := runBilling(t, nil, "invoices", "download")
+	require.ErrorContains(t, err, "missing invoice number")
+	assert.True(t, config.IsUsageError(err))
+
+	_, err = runBilling(t, nil, "invoices", "download", "a", "b")
+	require.ErrorContains(t, err, `unexpected argument "b"`)
+}

@@ -80,3 +80,77 @@ func TestClient_GetWallet_emailNotVerified(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "verify")
 }
+
+func TestClient_DownloadInvoicePDF(t *testing.T) {
+	t.Parallel()
+
+	pdf := []byte("%PDF-1.7\n%fake invoice\n")
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/invoices/inv-1/pdf", r.URL.Path)
+		assert.Equal(t, http.MethodGet, r.Method)
+		assert.Equal(t, "Bearer tok", r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `attachment; filename="invoice-INV-2026-000123.pdf"`)
+		_, _ = w.Write(pdf)
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").DownloadInvoicePDF(context.Background(), "inv-1")
+	require.NoError(t, err)
+	assert.Equal(t, pdf, got)
+}
+
+func TestClient_DownloadInvoicePDF_escapesUID(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/v1/invoices/..%2Fwallet/pdf", r.URL.EscapedPath())
+		_, _ = w.Write([]byte("%PDF-1.7\n"))
+	}))
+
+	_, err := api.NewClient(srv.URL, "tok").DownloadInvoicePDF(context.Background(), "../wallet")
+	require.NoError(t, err)
+}
+
+func TestClient_DownloadInvoicePDF_errorShowsServerMessage(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, http.StatusForbidden, apiEnvelope(false, "verify your email before using this feature", "verify_email", nil))
+	}))
+
+	_, err := api.NewClient(srv.URL, "tok").DownloadInvoicePDF(context.Background(), "inv-1")
+	var apiErr *api.Error
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+	assert.Equal(t, "verify_email", apiErr.Action)
+	assert.Contains(t, err.Error(), "verify your email")
+}
+
+func TestClient_DownloadInvoicePDF_rejectsNonPDF(t *testing.T) {
+	t.Parallel()
+
+	for name, handler := range map[string]http.HandlerFunc{
+		"html page": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte("<html>maintenance</html>"))
+		},
+		"json success": func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", map[string]any{"uid": "inv-1"}))
+		},
+		"empty body": func(w http.ResponseWriter, _ *http.Request) {},
+	} {
+		srv := newTestServer(t, handler)
+		_, err := api.NewClient(srv.URL, "tok").DownloadInvoicePDF(context.Background(), "inv-1")
+		require.EqualError(t, err, "the API did not return a PDF for this invoice", name)
+	}
+}
+
+func TestClient_DownloadInvoicePDF_okStatusWithFailedEnvelope(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(t, w, http.StatusOK, apiEnvelope(false, "invoice not ready", "", nil))
+	}))
+
+	_, err := api.NewClient(srv.URL, "tok").DownloadInvoicePDF(context.Background(), "inv-1")
+	require.EqualError(t, err, "invoice not ready")
+}
