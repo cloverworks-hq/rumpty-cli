@@ -5,6 +5,11 @@ import (
 	"net/url"
 )
 
+const (
+	DomainStatusPending = "pending"
+	DomainStatusFailed  = "failed"
+)
+
 type VMCustomDomain struct {
 	UID             string `json:"uid"`
 	VMUID           string `json:"vm_uid,omitempty"`

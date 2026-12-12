@@ -15,15 +15,15 @@ import (
 type lifecycleFunc func(ctx context.Context, workspace, vmUID, idempotency string) (api.VMOperationResult, error)
 
 func Start(ctx context.Context, rt *app.Runtime, ref string) error {
-	return runLifecycle(ctx, rt, ref, "start", rt.API().StartVM, nil)
+	return runLifecycle(ctx, rt, ref, actionStart, rt.API().StartVM, nil)
 }
 
 func Stop(ctx context.Context, rt *app.Runtime, ref string) error {
-	return runLifecycle(ctx, rt, ref, "stop", rt.API().StopVM, nil)
+	return runLifecycle(ctx, rt, ref, actionStop, rt.API().StopVM, nil)
 }
 
 func Reboot(ctx context.Context, rt *app.Runtime, ref string) error {
-	return runLifecycle(ctx, rt, ref, "reboot", rt.API().RebootVM, nil)
+	return runLifecycle(ctx, rt, ref, actionReboot, rt.API().RebootVM, nil)
 }
 
 // Delete deletes a VM. Unless yes is set it asks for the VM's name first, and
@@ -33,7 +33,7 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 	if !yes {
 		confirm = func(target *api.VM) error { return confirmDelete(rt, target) }
 	}
-	return runLifecycle(ctx, rt, ref, "delete", rt.API().DeleteVM, confirm)
+	return runLifecycle(ctx, rt, ref, actionDelete, rt.API().DeleteVM, confirm)
 }
 
 func confirmDelete(rt *app.Runtime, target *api.VM) error {
@@ -69,10 +69,10 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 		return err
 	}
 
-	if action == "reboot" && vmDisplayStatus(&target) != "running" {
+	if action == actionReboot && vmDisplayStatus(&target) != api.VMStatusRunning {
 		return fmt.Errorf("%s is %s; start it with: rumpty vm start %s", target.Slug, vmDisplayStatus(&target), target.Slug)
 	}
-	if action != "reboot" && vmHasTargetStatus(action, &target) {
+	if action != actionReboot && vmHasTargetStatus(action, &target) {
 		spin.Stop()
 		fmt.Fprintln(w, term.Muted(w, fmt.Sprintf("%s is already %s", target.Slug, vmDisplayStatus(&target))))
 		return nil
@@ -93,7 +93,7 @@ func runLifecycle(ctx context.Context, rt *app.Runtime, ref, action string, fn l
 		return err
 	}
 
-	if action == "reboot" && strings.TrimSpace(result.OperationID) == "" {
+	if action == actionReboot && strings.TrimSpace(result.OperationID) == "" {
 		spin.Stop()
 		fmt.Fprintln(w, term.Success(w, "Reboot requested for "+target.Slug))
 		return nil

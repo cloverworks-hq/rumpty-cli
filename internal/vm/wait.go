@@ -16,14 +16,22 @@ const (
 	lifecyclePollTimeout  = 10 * time.Minute
 )
 
+const (
+	actionCreate = "create"
+	actionStart  = "start"
+	actionStop   = "stop"
+	actionReboot = "reboot"
+	actionDelete = "delete"
+)
+
 // WaitForLifecycle polls until the action has taken effect, showing progress
 // on spin.
 func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, action, operationID string, spin *term.Spinner) error {
 	name := target.Slug
-	if action == "create" {
+	if action == actionCreate {
 		name = target.Name
 	} else {
-		if action != "reboot" && lifecycleReached(ctx, rt, target.Slug, action) {
+		if action != actionReboot && lifecycleReached(ctx, rt, target.Slug, action) {
 			return nil
 		}
 		spin.Update(waitLabel(action, name))
@@ -51,14 +59,14 @@ func WaitForLifecycle(ctx context.Context, rt *app.Runtime, target *api.VM, acti
 				return err
 			}
 			switch strings.ToLower(strings.TrimSpace(op.Status)) {
-			case "failed":
+			case api.OperationFailed:
 				return fmt.Errorf("%s failed for %s", action, name)
-			case "succeeded":
+			case api.OperationSucceeded:
 				checkVM = true
 			}
 		}
 		if checkVM {
-			if action == "create" {
+			if action == actionCreate {
 				running, err := createdVMRunning(ctx, rt, workspace, target.UID)
 				if err != nil || running {
 					return err
@@ -86,9 +94,9 @@ func createdVMRunning(ctx context.Context, rt *app.Runtime, workspace, uid strin
 			continue
 		}
 		switch status := vmDisplayStatus(&vms[i]); status {
-		case "running":
+		case api.VMStatusRunning:
 			return true, nil
-		case "failed", "deleted", "deleting":
+		case api.VMStatusFailed, api.VMStatusDeleted, api.VMStatusDeleting:
 			return false, fmt.Errorf("VM %s is %s", uid, status)
 		}
 		break
@@ -98,7 +106,7 @@ func createdVMRunning(ctx context.Context, rt *app.Runtime, workspace, uid strin
 
 func lifecycleReached(ctx context.Context, rt *app.Runtime, slug, action string) bool {
 	switch action {
-	case "delete":
+	case actionDelete:
 		_, err := Find(ctx, rt, slug)
 		return err != nil && strings.Contains(err.Error(), "not found")
 	default:
@@ -113,10 +121,10 @@ func lifecycleReached(ctx context.Context, rt *app.Runtime, slug, action string)
 func vmHasTargetStatus(action string, vm *api.VM) bool {
 	status := vmDisplayStatus(vm)
 	switch action {
-	case "start", "reboot":
-		return status == "running"
-	case "stop":
-		return status == "stopped"
+	case actionStart, actionReboot:
+		return status == api.VMStatusRunning
+	case actionStop:
+		return status == api.VMStatusStopped
 	default:
 		return false
 	}
@@ -131,13 +139,13 @@ func vmDisplayStatus(vm *api.VM) string {
 
 func waitLabel(action, slug string) string {
 	switch action {
-	case "create", "start":
+	case actionCreate, actionStart:
 		return fmt.Sprintf("Waiting for %s to start", slug)
-	case "stop":
+	case actionStop:
 		return fmt.Sprintf("Waiting for %s to stop", slug)
-	case "reboot":
+	case actionReboot:
 		return fmt.Sprintf("Waiting for %s to reboot", slug)
-	case "delete":
+	case actionDelete:
 		return fmt.Sprintf("Waiting for %s to be deleted", slug)
 	default:
 		return fmt.Sprintf("Waiting for %s", slug)
@@ -146,13 +154,13 @@ func waitLabel(action, slug string) string {
 
 func actionLabel(action, slug string) string {
 	switch action {
-	case "start":
+	case actionStart:
 		return "Starting " + slug
-	case "stop":
+	case actionStop:
 		return "Stopping " + slug
-	case "reboot":
+	case actionReboot:
 		return "Rebooting " + slug
-	case "delete":
+	case actionDelete:
 		return "Deleting " + slug
 	default:
 		return fmt.Sprintf("Running %s on %s", action, slug)
@@ -161,13 +169,13 @@ func actionLabel(action, slug string) string {
 
 func doneLabel(action, slug string) string {
 	switch action {
-	case "start":
+	case actionStart:
 		return fmt.Sprintf("Started %s", slug)
-	case "stop":
+	case actionStop:
 		return fmt.Sprintf("Stopped %s", slug)
-	case "reboot":
+	case actionReboot:
 		return fmt.Sprintf("Rebooted %s", slug)
-	case "delete":
+	case actionDelete:
 		return fmt.Sprintf("Deleted %s", slug)
 	default:
 		return fmt.Sprintf("Finished %s for %s", action, slug)

@@ -21,7 +21,7 @@ func Create(ctx context.Context, rt *app.Runtime, req *api.CreateVMRequest, wait
 	if result.OperationID == "" || result.VMUID == "" {
 		return fmt.Errorf("create VM %q: response did not include the VM and operation IDs", req.Name)
 	}
-	if result.Status == "failed" {
+	if result.Status == api.OperationFailed {
 		return fmt.Errorf("create failed for %s (operation %s)", req.Name, result.OperationID)
 	}
 
@@ -35,10 +35,10 @@ func Create(ctx context.Context, rt *app.Runtime, req *api.CreateVMRequest, wait
 		return nil
 	}
 
-	spin := term.StartSpinner(rt.ErrOut(), waitLabel("create", req.Name))
+	spin := term.StartSpinner(rt.ErrOut(), waitLabel(actionCreate, req.Name))
 	defer spin.Stop()
 	target := api.VM{UID: result.VMUID, Name: req.Name}
-	if err := WaitForLifecycle(ctx, rt, &target, "create", result.OperationID, spin); err != nil {
+	if err := WaitForLifecycle(ctx, rt, &target, actionCreate, result.OperationID, spin); err != nil {
 		return err
 	}
 	spin.Stop()

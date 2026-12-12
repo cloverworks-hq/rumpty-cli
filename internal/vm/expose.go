@@ -130,9 +130,9 @@ func waitForOperation(ctx context.Context, rt *app.Runtime, operationID string, 
 			return err
 		}
 		switch strings.ToLower(strings.TrimSpace(op.Status)) {
-		case "succeeded":
+		case api.OperationSucceeded:
 			return nil
-		case "failed":
+		case api.OperationFailed:
 			return wait.failed
 		}
 

@@ -38,11 +38,11 @@ func ListDomains(ctx context.Context, rt *app.Runtime, ref string, format term.O
 	for i := range domains {
 		domain := &domains[i]
 		var txtName, txtValue, lastError string
-		if domain.Status == "pending" || domain.Status == "failed" {
+		if domain.Status == api.DomainStatusPending || domain.Status == api.DomainStatusFailed {
 			txtName = "rumpty-challenge." + domain.DomainName
 			txtValue = domain.VerificationTXT
 		}
-		if domain.Status == "failed" {
+		if domain.Status == api.DomainStatusFailed {
 			lastError = domain.LastError
 		}
 		table.Row(

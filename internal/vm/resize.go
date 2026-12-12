@@ -37,7 +37,7 @@ func Resize(ctx context.Context, rt *app.Runtime, ref, planRef string, yes bool)
 	if status == "" {
 		status = vmDisplayStatus(&target)
 	}
-	if status != "running" && status != "stopped" {
+	if status != api.VMStatusRunning && status != api.VMStatusStopped {
 		return fmt.Errorf("VM %s is %s; it must be running or stopped to be resized", target.Slug, orDash(status))
 	}
 	plans, err := rt.API().ListPlans(ctx)
@@ -82,9 +82,9 @@ func Resize(ctx context.Context, rt *app.Runtime, ref, planRef string, yes bool)
 		maxWait: lifecyclePollTimeout,
 	}
 	switch strings.ToLower(strings.TrimSpace(result.Status)) {
-	case "failed":
+	case api.OperationFailed:
 		return wait.failed
-	case "succeeded":
+	case api.OperationSucceeded:
 	default:
 		spin.Update("Waiting for " + target.Slug + " to finish resizing")
 		if err := waitForOperation(ctx, rt, opID, wait); err != nil {
@@ -94,7 +94,7 @@ func Resize(ctx context.Context, rt *app.Runtime, ref, planRef string, yes bool)
 	spin.Stop()
 
 	msg := fmt.Sprintf("Resized %s to %s", target.Slug, plan.Slug)
-	if status == "stopped" {
+	if status == api.VMStatusStopped {
 		msg += "; it gets the new size on its next start"
 	}
 	out := rt.Streams.Out
@@ -180,7 +180,7 @@ func resizePrompt(target *api.VM, plans []api.Plan, plan *api.Plan) string {
 		}
 	}
 	effect := "It restarts"
-	if strings.EqualFold(target.Status, "stopped") || (target.Status == "" && vmDisplayStatus(target) == "stopped") {
+	if strings.EqualFold(target.Status, api.VMStatusStopped) || (target.Status == "" && vmDisplayStatus(target) == api.VMStatusStopped) {
 		effect = "It gets the new size on its next start"
 	}
 	return fmt.Sprintf("Resize %s from %s to %s (%s)? %s, and billing switches to the new plan's rate straight away",
