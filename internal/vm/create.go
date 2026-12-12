@@ -12,7 +12,9 @@ import (
 
 func Create(ctx context.Context, rt *app.Runtime, req *api.CreateVMRequest, wait bool) error {
 	workspace := strings.TrimSpace(rt.Config.Workspace)
+	requesting := term.StartSpinner(rt.ErrOut(), "Requesting VM "+req.Name)
 	result, err := rt.API().CreateVM(ctx, workspace, req, api.NewIdempotencyKey())
+	requesting.Stop()
 	if err != nil {
 		return err
 	}
