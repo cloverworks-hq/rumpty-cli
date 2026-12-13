@@ -136,11 +136,35 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `firewall` | List (`ls`) policies and view (`get`) one with its rules and attachments; both support `-o json`. Also create and delete policies, and manage their rules and attachments |
 | `volume` | List (`ls`) volumes with what each is attached to; view (`get`) one volume's details and disk usage; both support `-o json`. Also create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
-| `deploy` | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
+| `deploy [path]` | Deploy a local folder (default `.`) without git: packs it, uploads it and streams the build; see [Deploy a Folder](#deploy-a-folder) |
+| `deploy` subcommands | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
 | `completion` | Generate shell autocompletion script |
 | `version` | Show the CLI version; `--check` looks for a newer release; `-o json` for scripts |
 
 Use `rumpty [command] --help` for details on any command.
+
+## Deploy a Folder
+
+Deploy the current folder, or another one, without pushing to git:
+
+```sh
+rumpty deploy
+rumpty deploy ./api
+```
+
+The first deploy asks for a name, workspace, plan and port (Enter keeps the default shown), creates the app and saves the link in `.rumpty/project.json`. Later deploys from that folder go to the same app without asking. `--name`, `--plan`, `--port` and `--ws` skip their question and `--yes` accepts the defaults. Without a terminal, `--plan` is required. `--deployment <name>` deploys to another existing deployment instead of the linked one.
+
+What gets uploaded:
+
+- Files matched by `.rumptyignore` are left out. Without one, the folder's `.gitignore` files are used, including ones in subfolders. Both use gitignore syntax: `*`, `?`, `[a-z]` and `**` wildcards, a leading `/` to match from the file's folder only, a trailing `/` to match folders only, `!` to include a file again (not inside a folder that is left out) and `#` comments. Ignore files in folders above the one being deployed are not read.
+- `.git`, `node_modules` and `.rumpty` are always left out.
+- Files that look like secrets (`.env*` other than `.env.example` and `.env.sample`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `.aws/credentials`, an `.npmrc` with an `_authToken`) stop the deploy. Leave them out with an ignore file, or pass `--include-secrets`.
+- Symbolic links are kept when they point inside the folder; others are skipped with a warning.
+- The packed folder can be at most 250 MiB and 100,000 files.
+
+`--dry-run` lists the files that would be uploaded and their total size. `--detach` returns once the deploy has started, `--message` saves a note with the run, and `--json` prints the deployment, run, URL and uploaded source as JSON. Ctrl-C while the build streams stops watching; the deploy keeps going.
+
+A folder named like a `deploy` subcommand, such as `logs`, is deployed with `rumpty deploy ./logs`.
 
 ## Expose a VM Service
 

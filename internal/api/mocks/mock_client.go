@@ -11,6 +11,7 @@ package mocks
 
 import (
 	context "context"
+	io "io"
 	reflect "reflect"
 
 	api "github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -161,6 +162,21 @@ func (mr *MockClientAPIMockRecorder) CompleteAssetUpload(ctx, workspace, objectU
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CompleteAssetUpload", reflect.TypeOf((*MockClientAPI)(nil).CompleteAssetUpload), ctx, workspace, objectUID)
 }
 
+// CompleteDeploymentSource mocks base method.
+func (m *MockClientAPI) CompleteDeploymentSource(ctx context.Context, workspace, sourceUID string) (api.DeploymentSource, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CompleteDeploymentSource", ctx, workspace, sourceUID)
+	ret0, _ := ret[0].(api.DeploymentSource)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CompleteDeploymentSource indicates an expected call of CompleteDeploymentSource.
+func (mr *MockClientAPIMockRecorder) CompleteDeploymentSource(ctx, workspace, sourceUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CompleteDeploymentSource", reflect.TypeOf((*MockClientAPI)(nil).CompleteDeploymentSource), ctx, workspace, sourceUID)
+}
+
 // CreateAPIKey mocks base method.
 func (m *MockClientAPI) CreateAPIKey(ctx context.Context, req api.CreateAPIKeyRequest) (api.CreateAPIKeyResult, error) {
 	m.ctrl.T.Helper()
@@ -264,6 +280,36 @@ func (m *MockClientAPI) CreateDatabaseSnapshot(ctx context.Context, workspace, d
 func (mr *MockClientAPIMockRecorder) CreateDatabaseSnapshot(ctx, workspace, dbUID, name, idempotency any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDatabaseSnapshot", reflect.TypeOf((*MockClientAPI)(nil).CreateDatabaseSnapshot), ctx, workspace, dbUID, name, idempotency)
+}
+
+// CreateDeployment mocks base method.
+func (m *MockClientAPI) CreateDeployment(ctx context.Context, workspace string, req *api.CreateDeploymentRequest, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDeployment", ctx, workspace, req, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateDeployment indicates an expected call of CreateDeployment.
+func (mr *MockClientAPIMockRecorder) CreateDeployment(ctx, workspace, req, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDeployment", reflect.TypeOf((*MockClientAPI)(nil).CreateDeployment), ctx, workspace, req, idempotency)
+}
+
+// CreateDeploymentSource mocks base method.
+func (m *MockClientAPI) CreateDeploymentSource(ctx context.Context, workspace string, req *api.CreateDeploymentSourceRequest) (api.DeploymentSourceRegistration, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateDeploymentSource", ctx, workspace, req)
+	ret0, _ := ret[0].(api.DeploymentSourceRegistration)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateDeploymentSource indicates an expected call of CreateDeploymentSource.
+func (mr *MockClientAPIMockRecorder) CreateDeploymentSource(ctx, workspace, req any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateDeploymentSource", reflect.TypeOf((*MockClientAPI)(nil).CreateDeploymentSource), ctx, workspace, req)
 }
 
 // CreateFirewallPolicy mocks base method.
@@ -543,6 +589,21 @@ func (m *MockClientAPI) DeleteVolume(ctx context.Context, workspace, uid string)
 func (mr *MockClientAPIMockRecorder) DeleteVolume(ctx, workspace, uid any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteVolume", reflect.TypeOf((*MockClientAPI)(nil).DeleteVolume), ctx, workspace, uid)
+}
+
+// DeploySource mocks base method.
+func (m *MockClientAPI) DeploySource(ctx context.Context, workspace, deploymentUID string, req api.DeploySourceRequest, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeploySource", ctx, workspace, deploymentUID, req, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeploySource indicates an expected call of DeploySource.
+func (mr *MockClientAPIMockRecorder) DeploySource(ctx, workspace, deploymentUID, req, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeploySource", reflect.TypeOf((*MockClientAPI)(nil).DeploySource), ctx, workspace, deploymentUID, req, idempotency)
 }
 
 // DetachFirewallPolicy mocks base method.
@@ -1053,6 +1114,21 @@ func (m *MockClientAPI) ListDeploymentEnvVars(ctx context.Context, workspace, de
 func (mr *MockClientAPIMockRecorder) ListDeploymentEnvVars(ctx, workspace, deploymentUID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeploymentEnvVars", reflect.TypeOf((*MockClientAPI)(nil).ListDeploymentEnvVars), ctx, workspace, deploymentUID)
+}
+
+// ListDeploymentPlans mocks base method.
+func (m *MockClientAPI) ListDeploymentPlans(ctx context.Context) ([]api.DeploymentPlan, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListDeploymentPlans", ctx)
+	ret0, _ := ret[0].([]api.DeploymentPlan)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListDeploymentPlans indicates an expected call of ListDeploymentPlans.
+func (mr *MockClientAPIMockRecorder) ListDeploymentPlans(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDeploymentPlans", reflect.TypeOf((*MockClientAPI)(nil).ListDeploymentPlans), ctx)
 }
 
 // ListDeploymentRunLogs mocks base method.
@@ -1782,6 +1858,20 @@ func (m *MockClientAPI) UpdateWorkspaceMemberRole(ctx context.Context, workspace
 func (mr *MockClientAPIMockRecorder) UpdateWorkspaceMemberRole(ctx, workspaceUID, workspaceSlug, memberUID, role any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateWorkspaceMemberRole", reflect.TypeOf((*MockClientAPI)(nil).UpdateWorkspaceMemberRole), ctx, workspaceUID, workspaceSlug, memberUID, role)
+}
+
+// UploadDeploymentSource mocks base method.
+func (m *MockClientAPI) UploadDeploymentSource(ctx context.Context, upload *api.SourceUpload, body io.Reader, size int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UploadDeploymentSource", ctx, upload, body, size)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UploadDeploymentSource indicates an expected call of UploadDeploymentSource.
+func (mr *MockClientAPIMockRecorder) UploadDeploymentSource(ctx, upload, body, size any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UploadDeploymentSource", reflect.TypeOf((*MockClientAPI)(nil).UploadDeploymentSource), ctx, upload, body, size)
 }
 
 // VerifyVMCustomDomain mocks base method.

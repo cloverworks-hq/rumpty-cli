@@ -19,21 +19,59 @@ import (
 )
 
 func newDeployCmd(rt *app.Runtime) *cobra.Command {
+	opts := &deploy.FolderOptions{}
 	cmd := &cobra.Command{
-		Use:   "deploy",
-		Short: "Inspect your deployments",
-		Long:  "List and inspect the deployments running on RumptyCloud.",
-		Example: `  rumpty deploy ls
+		Use:   "deploy [path]",
+		Short: "Deploy a folder, and inspect your deployments",
+		Long: `Deploy a local folder (the current one by default) to RumptyCloud, no git push needed.
+The first deploy asks for a name, workspace, plan and port (Enter keeps the default), creates the app and links the folder to it in .rumpty/project.json. Later deploys from the folder go to the same app without asking.
+Files matched by .rumptyignore are left out; without one, .gitignore files are used (gitignore syntax: wildcards, **, a leading / to anchor, a trailing / for folders, ! to re-include). .git, node_modules and .rumpty are always left out.
+Files that look like secrets (.env, *.pem, *.key, SSH keys, .aws/credentials, an .npmrc with a token) stop the deploy unless you leave them out or pass --include-secrets.
+A folder named like a subcommand, such as logs, is deployed with ./logs.`,
+		Example: `  rumpty deploy
+  rumpty deploy ./api --name api --plan deploy-tiny --port 3000
+  rumpty deploy --dry-run
+  rumpty deploy --yes --json
+  rumpty deploy ls
   rumpty deploy logs my-app`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return config.NewUsageError("unknown command %q for %q", args[0], "rumpty deploy")
+			path, err := deployFolderArg(cmd, args)
+			if err != nil {
+				return err
 			}
-			return cmd.Help()
+			return deploy.Folder(cmd.Context(), rt, path, opts)
 		},
 	}
+	cmd.SuggestionsMinimumDistance = 2
+	f := cmd.Flags()
+	f.StringVar(&opts.Name, "name", "", "Name for a new deployment (default: the folder's name)")
+	f.StringVar(&opts.Plan, "plan", "", "Plan for a new deployment (default: the free plan if there is one, else the cheapest); required without a terminal")
+	f.IntVar(&opts.Port, "port", 0, "Port the app listens on (default: found in the Dockerfile or package.json, else 8080)")
+	f.StringVar(&opts.Deployment, "deployment", "", "Deploy to this existing deployment (name, slug or uid) instead of the linked one")
+	f.StringVar(&opts.Message, "message", "", "Note saved with the run, shown by rumpty deploy runs")
+	f.BoolVarP(&opts.Yes, "yes", "y", false, "Accept the defaults instead of asking")
+	f.BoolVar(&opts.DryRun, "dry-run", false, "List the files that would be uploaded and their total size, without uploading")
+	f.BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
+	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of streaming the build")
+	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Upload files that look like secrets")
 	cmd.AddCommand(newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt))
 	return cmd
+}
+
+func deployFolderArg(cmd *cobra.Command, args []string) (string, error) {
+	if len(args) == 0 {
+		return ".", deploy.CheckWorkingFolder()
+	}
+	path := args[0]
+	err := deploy.CheckFolder(path)
+	if !errors.Is(err, deploy.ErrNotAFolder) {
+		return path, err
+	}
+	if suggestions := cmd.SuggestionsFor(path); len(suggestions) > 0 {
+		return "", config.NewUsageError("%v; did you mean rumpty deploy %s?", err, suggestions[0])
+	}
+	return "", config.NewUsageError("%v", err)
 }
 
 func newDeployGetCmd(rt *app.Runtime) *cobra.Command {
