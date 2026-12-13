@@ -26,7 +26,7 @@ type tomlApplied struct {
 
 var tomlLabels = []struct{ field, label string }{
 	{"root_directory", "root"},
-	{api.BuildMethodField, "build method"},
+	{"build_method", "build method"},
 	{"dockerfile_path", "dockerfile"},
 	{"build_command", "build command"},
 	{"start_command", "start command"},
@@ -121,6 +121,13 @@ func buildKeys(cfg *rumptytoml.Config) []string {
 	return keys
 }
 
+func tomlBuildMethod(stored string) string {
+	if stored == "railpack" {
+		return rumptytoml.MethodAuto
+	}
+	return stored
+}
+
 func envKeys(env map[string]string) []string {
 	keys := make([]string, 0, len(env))
 	for k := range env {
@@ -170,10 +177,6 @@ func applyToml(ctx context.Context, rt *app.Runtime, workspace string, deploymen
 	w := rt.ErrOut()
 	req := tomlRequest(cfg)
 	applied := &tomlApplied{Env: []string{}}
-	if req.BuildMethod != nil && api.BuildMethodField == "" {
-		applied.Ignored = append(applied.Ignored, "build.method")
-		req.BuildMethod = nil
-	}
 	if req.BuildMethod != nil || req.DockerfilePath != nil {
 		fresh, err := rt.API().GetDeployment(ctx, workspace, deployment.UID)
 		if err != nil {

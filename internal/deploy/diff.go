@@ -218,9 +218,16 @@ func settingChanges(d *api.Deployment, cfg *rumptytoml.Config) []settingChange {
 		want.RootDirectory = &root
 	}
 	root := cleanRoot(d.RootDirectory)
+	method := tomlBuildMethod(d.BuildMethod)
+	var dockerfile *string
+	if d.DockerfilePath != nil {
+		clean := cleanDockerfile(*d.DockerfilePath)
+		dockerfile = &clean
+	}
 	have := &api.UpdateDeploymentRequest{
 		RootDirectory:          &root,
-		DockerfilePath:         d.DockerfilePath,
+		BuildMethod:            &method,
+		DockerfilePath:         dockerfile,
 		BuildCommand:           &d.BuildCommand,
 		StartCommand:           &d.StartCommand,
 		Port:                   &d.Port,
