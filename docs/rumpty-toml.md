@@ -1,5 +1,7 @@
 # rumpty.toml
 
+> **Not active yet.** This describes the planned format. A parser for it ships in the CLI, but no command or deploy reads the file yet, so settings in it are ignored. Keep using the console or `rumpty deploy` flags until a release note says `rumpty.toml` is applied.
+
 `rumpty.toml` is an optional file at the top of your repository that keeps your app's deploy settings next to its code. Every field is optional: leave a field out to keep the value set in the console.
 
 ```toml
