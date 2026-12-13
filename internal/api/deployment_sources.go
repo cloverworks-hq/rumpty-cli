@@ -64,6 +64,14 @@ type SourceUpload struct {
 	ExpiresAt string            `json:"expires_at"`
 }
 
+type SourceDownload struct {
+	URL       string `json:"url"`
+	ExpiresAt string `json:"expires_at"`
+	SizeBytes int64  `json:"size_bytes"`
+	SHA256    string `json:"sha256"`
+	Format    string `json:"format"`
+}
+
 type DeploymentSourceRegistration struct {
 	Source DeploymentSource `json:"source"`
 	Upload *SourceUpload    `json:"upload"`
@@ -115,8 +123,7 @@ func (c *Client) UploadDeploymentSource(ctx context.Context, upload *SourceUploa
 	if method == "" {
 		method = http.MethodPut
 	}
-	u, err := url.Parse(upload.URL)
-	if err != nil || u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
+	if !secureStorageURL(upload.URL) {
 		return errors.New("the API returned an upload address that is not https; refusing to upload")
 	}
 	req, err := http.NewRequestWithContext(ctx, method, upload.URL, body)
@@ -145,6 +152,51 @@ func (c *Client) UploadDeploymentSource(ctx context.Context, upload *SourceUploa
 		return fmt.Errorf("uploading the archive failed: storage answered %s", resp.Status)
 	}
 	return nil
+}
+
+func secureStorageURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http" && isLoopback(u.Hostname()))
+}
+
+func (c *Client) GetDeploymentSourceDownload(ctx context.Context, workspace, sourceUID string) (SourceDownload, error) {
+	var data SourceDownload
+	err := c.getWithOptions(ctx, "/v1/deployments/sources/"+url.PathEscape(sourceUID)+"/download", &data, workspaceRequestOptions(workspace, ""))
+	return data, err
+}
+
+func (c *Client) DownloadDeploymentSource(ctx context.Context, download *SourceDownload) (io.ReadCloser, error) {
+	if !secureStorageURL(download.URL) {
+		return nil, errors.New("the API returned a download address that is not https; refusing to download")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, download.URL, http.NoBody)
+	if err != nil {
+		return nil, errors.New("the API returned an invalid download address")
+	}
+	client := &http.Client{Transport: sharedTransport, CheckRedirect: func(next *http.Request, _ []*http.Request) error {
+		if !secureStorageURL(next.URL.String()) {
+			return errors.New("redirected to an address that is not https")
+		}
+		return nil
+	}}
+	resp, err := client.Do(req) //nolint:gosec // G704: the download URL is a presigned URL issued by the Rumpty API
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			err = urlErr.Err
+		}
+		rumptylog.Debug("source download failed", "error", err)
+		return nil, errors.New("downloading the live source failed: could not reach the storage service; use --log-level=debug for details")
+	}
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBodyBytes))
+		_ = resp.Body.Close()
+		return nil, fmt.Errorf("downloading the live source failed: storage answered %s", resp.Status)
+	}
+	return resp.Body, nil
 }
 
 func (c *Client) CompleteDeploymentSource(ctx context.Context, workspace, sourceUID string) (DeploymentSource, error) {

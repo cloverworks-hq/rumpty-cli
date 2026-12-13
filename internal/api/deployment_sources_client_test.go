@@ -231,3 +231,52 @@ func TestClient_UploadDeploymentSource_refusesPlainHTTP(t *testing.T) {
 	require.ErrorContains(t, err, "not https")
 	assert.NotContains(t, err.Error(), "topsecret")
 }
+
+func TestClient_GetDeploymentSourceDownload(t *testing.T) {
+	t.Parallel()
+
+	var workspace string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "GET /v1/deployments/sources/src-1/download", r.Method+" "+r.URL.Path)
+		workspace = r.Header.Get("X-Workspace-Slug")
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`{
+			"url": "https://storage.example/get", "expires_at": "2026-12-13T10:10:00Z", "size_bytes": 42, "sha256": "ab", "format": "tar.gz"
+		}`)))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").GetDeploymentSourceDownload(context.Background(), "acme", "src-1")
+	require.NoError(t, err)
+	assert.Equal(t, "acme", workspace)
+	assert.Equal(t, api.SourceDownload{URL: "https://storage.example/get", ExpiresAt: "2026-12-13T10:10:00Z", SizeBytes: 42, SHA256: "ab", Format: "tar.gz"}, got)
+}
+
+func TestClient_DownloadDeploymentSource(t *testing.T) {
+	t.Parallel()
+
+	var got *http.Request
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		if strings.Contains(r.URL.RawQuery, "expired") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = io.WriteString(w, "archive")
+	}))
+	client := api.NewClient("https://api.example", "tok")
+
+	body, err := client.DownloadDeploymentSource(context.Background(), &api.SourceDownload{URL: srv.URL + "/k?X-Amz-Signature=sig"})
+	require.NoError(t, err)
+	data, err := io.ReadAll(body)
+	require.NoError(t, err)
+	require.NoError(t, body.Close())
+	assert.Equal(t, "archive", string(data))
+	assert.Equal(t, http.MethodGet, got.Method)
+	assert.Empty(t, got.Header.Get("Authorization"), "the API key never goes to storage")
+
+	_, err = client.DownloadDeploymentSource(context.Background(), &api.SourceDownload{URL: srv.URL + "/k?expired=1&X-Amz-Signature=topsecret"})
+	require.ErrorContains(t, err, "403 Forbidden")
+	assert.NotContains(t, err.Error(), "topsecret")
+
+	_, err = client.DownloadDeploymentSource(context.Background(), &api.SourceDownload{URL: "http://storage.example/k"})
+	require.ErrorContains(t, err, "not https")
+}
