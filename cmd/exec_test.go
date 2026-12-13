@@ -16,8 +16,8 @@ func TestExec_requiresLoginAndWorkspace(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"nothing set", []string{"exec", "my-vm", "--", "uptime"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or --workspace"},
-		{"token but no workspace", []string{"exec", "--token", "tok", "my-vm", "--", "uptime"}, "missing $RUMPTY_WORKSPACE, --ws, or --workspace"},
+		{"nothing set", []string{"exec", "my-vm", "--", "uptime"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
+		{"token but no workspace", []string{"exec", "--token", "tok", "my-vm", "--", "uptime"}, "missing $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
 		{"workspace but no token", []string{"exec", "--ws", "acme", "my-vm", "--", "uptime"}, "missing rumpty login or $RUMPTY_API_KEY"},
 	}
 	for _, tt := range tests {

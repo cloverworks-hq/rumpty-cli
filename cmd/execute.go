@@ -2,7 +2,11 @@ package commands
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	xterm "golang.org/x/term"
@@ -29,7 +33,23 @@ func Execute() {
 	}
 	err := root.Execute()
 	notify()
-	cmdutil.CheckErr(err)
+	cmdutil.CheckErr(hintSavedWorkspace(rt.Config, err))
+}
+
+func hintSavedWorkspace(cfg *config.Config, err error) error {
+	var apiErr *api.Error
+	if cfg.WorkspaceSource() != config.WorkspaceFromSaved || !errors.As(err, &apiErr) {
+		return err
+	}
+	if apiErr.StatusCode != http.StatusForbidden && apiErr.StatusCode != http.StatusNotFound {
+		return err
+	}
+	if !strings.Contains(strings.ToLower(apiErr.Message), "workspace") {
+		return err
+	}
+	hinted := *apiErr
+	hinted.Action = strings.TrimSpace(apiErr.Action + "\n" + fmt.Sprintf("%s is your default workspace; pick another with rumpty workspaces use <slug>", cfg.Workspace))
+	return &hinted
 }
 
 // runsVersionCmd reports whether args run `rumpty version`, which does its own

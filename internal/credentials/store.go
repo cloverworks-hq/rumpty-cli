@@ -198,5 +198,5 @@ func Clear() error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove credentials: %w", err)
 	}
-	return nil
+	return ClearWorkspace()
 }

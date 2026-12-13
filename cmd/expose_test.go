@@ -47,8 +47,8 @@ func TestExpose_requiresLoginAndWorkspace(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"nothing set", []string{"expose", "web", "-p", "8080"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or --workspace"},
-		{"token but no workspace", []string{"expose", "--token", "tok", "web", "-p", "8080"}, "missing $RUMPTY_WORKSPACE, --ws, or --workspace"},
+		{"nothing set", []string{"expose", "web", "-p", "8080"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
+		{"token but no workspace", []string{"expose", "--token", "tok", "web", "-p", "8080"}, "missing $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
 		{"workspace but no token", []string{"expose", "--workspace", "acme", "web", "-p", "8080"}, "missing rumpty login or $RUMPTY_API_KEY"},
 	}
 	for _, tt := range tests {
@@ -114,11 +114,11 @@ func TestUnexpose_arguments(t *testing.T) {
 
 func TestUnexpose_requiresLoginAndWorkspace(t *testing.T) {
 	_, err := runCLI(t, "unexpose", "web", "--name", "app")
-	require.ErrorContains(t, err, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or --workspace")
+	require.ErrorContains(t, err, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>")
 	assert.True(t, config.IsUsageError(err), err)
 
 	_, err = runCLI(t, "unexpose", "--token", "tok", "web", "--name", "app")
-	require.ErrorContains(t, err, "missing $RUMPTY_WORKSPACE, --ws, or --workspace")
+	require.ErrorContains(t, err, "missing $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>")
 }
 
 func TestUnexpose_helpExamplesParse(t *testing.T) {

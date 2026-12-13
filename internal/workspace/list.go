@@ -24,9 +24,13 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 		return nil
 	}
 
-	table := term.NewTable(w, "SLUG", "NAME")
+	table := term.NewTable(w, "SLUG", "NAME", "CURRENT")
 	for _, ws := range workspaces {
-		table.Row(term.Bold(w, ws.Slug), ws.Name)
+		current := ""
+		if ws.Slug == rt.Config.Workspace {
+			current = "*"
+		}
+		table.Row(term.Bold(w, ws.Slug), ws.Name, current)
 	}
 	if err := table.Render(); err != nil {
 		return err
@@ -34,7 +38,7 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 	if len(workspaces) == 1 {
 		term.Summary(w, "1 workspace")
 	} else {
-		term.Summary(w, fmt.Sprintf("%d workspaces", len(workspaces)), "use one with --ws <slug>")
+		term.Summary(w, fmt.Sprintf("%d workspaces", len(workspaces)), "set a default with rumpty workspaces use <slug>")
 	}
 	return nil
 }

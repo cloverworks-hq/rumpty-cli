@@ -76,6 +76,12 @@ The session, and the short-lived SSH keys `rumpty ssh` caches between runs, are 
 
 For scripts and CI, pipe an API key to `rumpty login --token-stdin` or set `RUMPTY_API_KEY`.
 
+Pick the workspace later commands use, so you don't need `--ws` every time:
+
+```sh
+rumpty workspaces use <slug>
+```
+
 SSH into a workspace VM:
 
 ```sh
@@ -113,7 +119,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `ops get` | Show one operation (supports `-o json`) |
 | `plans` / `images` / `zones` | List the plans, OS images and zones to use with `vm create` |
 | `load-balancer` (alias `lb`) | Put several VMs behind one HTTPS address: `ls`, `get`, `create`, `update`, `delete`, `add-target`, `remove-target` |
-| `workspaces` | List workspaces you can access |
+| `workspaces` | List workspaces you can access; `ws use <slug>` sets the default for commands run without `--ws` or `$RUMPTY_WORKSPACE` (`--clear` removes it), `ws current` shows which one is in effect |
 | `mcp` | Show how to connect Cursor, Claude Code, VS Code and other AI clients to Rumpty MCP with browser sign-in (or an API key with `--api-key`); `mcp install <client>` writes the config for you |
 | `billing` | Show your wallet balance and this cycle's usage (supports `-o json`); `billing invoices` lists your invoices; `billing invoices download <number>` saves one as a PDF (`--output` for a file or folder; `--force` replaces an existing file) |
 | `audit ls` | Show the audit log, newest first, with `--action`, `--resource-type`, `--from`, `--to` and `--limit` filters; `--trail` shows every member's activity in a workspace (owner or admin); `-o json` for JSON |

@@ -18,7 +18,8 @@ func newWorkspacesCmd(rt *app.Runtime) *cobra.Command {
 		Example: `  rumpty login
   rumpty workspaces
   rumpty ws
-  rumpty ws -o json`,
+  rumpty ws -o json
+  rumpty ws use prod-team`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(output)
@@ -37,7 +38,50 @@ func newWorkspacesCmd(rt *app.Runtime) *cobra.Command {
 	cmd.AddCommand(newWSInviteCmd(rt))
 	cmd.AddCommand(newWSRemoveCmd(rt))
 	cmd.AddCommand(newWSRoleCmd(rt))
+	cmd.AddCommand(newWSUseCmd(rt))
+	cmd.AddCommand(newWSCurrentCmd(rt))
 	return cmd
+}
+
+func newWSUseCmd(rt *app.Runtime) *cobra.Command {
+	var clearDefault bool
+	cmd := &cobra.Command{
+		Use:   "use <workspace>",
+		Short: "Set the default workspace",
+		Long:  "Save a default workspace for commands run without --ws or $" + config.EnvWorkspace + ". The default belongs to the current login and API URL, and rumpty logout removes it.",
+		Example: `  rumpty ws use prod-team
+  rumpty ws use --clear`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if clearDefault {
+				return cobra.NoArgs(cmd, args)
+			}
+			return exactArgs(1, "missing workspace slug")(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if clearDefault {
+				return workspace.ClearDefault(rt)
+			}
+			if err := rt.Config.ValidateForAuth(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return workspace.Use(cmd.Context(), rt, args[0])
+		},
+		ValidArgsFunction: completeWorkspaceSlugs(rt),
+	}
+	cmd.Flags().BoolVar(&clearDefault, "clear", false, "Remove the default workspace")
+	return cmd
+}
+
+func newWSCurrentCmd(rt *app.Runtime) *cobra.Command {
+	return &cobra.Command{
+		Use:     "current",
+		Short:   "Show the workspace commands will use, and where it comes from",
+		Example: `  rumpty ws current`,
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return workspace.Current(rt)
+		},
+	}
 }
 
 func newWSMembersCmd(rt *app.Runtime) *cobra.Command {

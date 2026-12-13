@@ -35,8 +35,8 @@ func TestCopy_requiresLoginAndWorkspace(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"nothing set", []string{"copy", "./a", "my-vm:/tmp/"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or --workspace"},
-		{"token but no workspace", []string{"copy", "--token", "tok", "./a", "my-vm:/tmp/"}, "missing $RUMPTY_WORKSPACE, --ws, or --workspace"},
+		{"nothing set", []string{"copy", "./a", "my-vm:/tmp/"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
+		{"token but no workspace", []string{"copy", "--token", "tok", "./a", "my-vm:/tmp/"}, "missing $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
 		{"workspace but no token", []string{"copy", "--ws", "acme", "./a", "my-vm:/tmp/"}, "missing rumpty login or $RUMPTY_API_KEY"},
 	}
 	for _, tt := range tests {
