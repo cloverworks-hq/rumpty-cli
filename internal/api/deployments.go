@@ -92,6 +92,14 @@ func (c *Client) GetDeployment(ctx context.Context, workspace, uid string) (Depl
 	return data, err
 }
 
+// DeleteDeployment deletes a deployment. The API marks it deleted at once and
+// tears down the running app in the returned operation.
+func (c *Client) DeleteDeployment(ctx context.Context, workspace, uid, idempotency string) (DeploymentOperation, error) {
+	var data DeploymentOperation
+	err := c.deleteWithOptions(ctx, deploymentPath(uid), &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
+
 // ListDeployments returns the workspace's deployments, newest first.
 func (c *Client) ListDeployments(ctx context.Context, workspace string) ([]Deployment, error) {
 	var data []Deployment

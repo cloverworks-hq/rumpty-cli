@@ -33,7 +33,8 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
   rumpty deploy --dry-run
   rumpty deploy --yes --json
   rumpty deploy ls
-  rumpty deploy logs my-app`,
+  rumpty deploy logs my-app
+  rumpty deploy rm my-app`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := deployFolderArg(cmd, args)
@@ -55,7 +56,7 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 	f.BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
 	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of streaming the build")
 	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Upload files that look like secrets")
-	cmd.AddCommand(newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt))
+	cmd.AddCommand(newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt), newDeployDeleteCmd(rt))
 	return cmd
 }
 
@@ -375,5 +376,32 @@ Runs whose image has been cleaned up can't be rolled back to.`,
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream the deploy until it finishes")
 	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func newDeployDeleteCmd(rt *app.Runtime) *cobra.Command {
+	var opts deploy.DeleteOptions
+	cmd := &cobra.Command{
+		Use:     "rm <deployment>",
+		Aliases: []string{"delete"},
+		Short:   "Delete a deployment",
+		Long: `Delete a deployment, given by its name, slug or uid: its app, runs and uploaded sources are removed. This can't be undone.
+It asks for confirmation; --yes skips it, and without a terminal --yes is required.
+It waits until the app is torn down; --detach returns once the deletion has started.
+If the current folder is linked to the deployment in .rumpty/project.json, the link is removed.`,
+		Example: `  rumpty deploy rm my-app
+  rumpty deploy rm my-app --yes --detach
+  rumpty deploy rm my-app --yes --json`,
+		Args: exactArgs(1, "missing deployment name"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return deploy.Delete(cmd.Context(), rt, args[0], opts)
+		},
+	}
+	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the confirmation prompt")
+	cmd.Flags().BoolVar(&opts.Detach, "detach", false, "Return once the deletion has started instead of waiting for it")
+	cmd.Flags().BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
 	return cmd
 }

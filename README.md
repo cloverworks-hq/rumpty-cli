@@ -137,7 +137,7 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `volume` | List (`ls`) volumes with what each is attached to; view (`get`) one volume's details and disk usage; both support `-o json`. Also create, delete, attach and detach volumes |
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
 | `deploy [path]` | Deploy a local folder (default `.`) without git: packs it, uploads it and streams the build; see [Deploy a Folder](#deploy-a-folder) |
-| `deploy` subcommands | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart` |
+| `deploy` subcommands | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart`; delete one (`rm`, asks to confirm; `--yes` skips it, `--detach`, `--json`) |
 | `completion` | Generate shell autocompletion script |
 | `version` | Show the CLI version; `--check` looks for a newer release; `-o json` for scripts |
 

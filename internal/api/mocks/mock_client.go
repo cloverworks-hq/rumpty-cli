@@ -460,6 +460,21 @@ func (mr *MockClientAPIMockRecorder) DeleteDatabase(ctx, workspace, dbUID, idemp
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDatabase", reflect.TypeOf((*MockClientAPI)(nil).DeleteDatabase), ctx, workspace, dbUID, idempotency)
 }
 
+// DeleteDeployment mocks base method.
+func (m *MockClientAPI) DeleteDeployment(ctx context.Context, workspace, uid, idempotency string) (api.DeploymentOperation, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDeployment", ctx, workspace, uid, idempotency)
+	ret0, _ := ret[0].(api.DeploymentOperation)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDeployment indicates an expected call of DeleteDeployment.
+func (mr *MockClientAPIMockRecorder) DeleteDeployment(ctx, workspace, uid, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDeployment", reflect.TypeOf((*MockClientAPI)(nil).DeleteDeployment), ctx, workspace, uid, idempotency)
+}
+
 // DeleteDeploymentEnvVar mocks base method.
 func (m *MockClientAPI) DeleteDeploymentEnvVar(ctx context.Context, workspace, deploymentUID, envUID string) error {
 	m.ctrl.T.Helper()

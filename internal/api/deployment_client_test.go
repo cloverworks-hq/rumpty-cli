@@ -110,3 +110,50 @@ func TestClient_GetDeploymentActivity_nullIsEmpty(t *testing.T) {
 	assert.NotNil(t, got)
 	assert.Empty(t, got)
 }
+
+func TestClient_DeleteDeployment(t *testing.T) {
+	t.Parallel()
+
+	var method, path, workspace, idempotency string
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path = r.Method, r.URL.EscapedPath()
+		workspace, idempotency = r.Header.Get("X-Workspace-Slug"), r.Header.Get("X-Idempotency")
+		writeJSON(t, w, http.StatusAccepted, apiEnvelope(true, "deployment deletion queued", "", json.RawMessage(`{
+			"operation_id": "op-1", "status": "queued", "is_replay": false,
+			"deployment": {"uid": "dep/1", "slug": "my-app", "status": "deleted"}
+		}`)))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").DeleteDeployment(context.Background(), "acme", "dep/1", "key-1")
+	require.NoError(t, err)
+	assert.Equal(t, http.MethodDelete, method)
+	assert.Equal(t, "/v1/deployments/dep%2F1", path)
+	assert.Equal(t, "acme", workspace)
+	assert.Equal(t, "key-1", idempotency)
+	assert.Equal(t, "op-1", got.OperationID)
+	assert.Equal(t, "queued", got.Status)
+	require.NotNil(t, got.Deployment)
+	assert.Equal(t, "deleted", got.Deployment.Status)
+}
+
+func TestClient_DeleteDeployment_errors(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		status  int
+		message string
+	}{
+		{http.StatusNotFound, "deployment not found"},
+		{http.StatusForbidden, "you don't have access to this workspace"},
+		{http.StatusBadRequest, "this deployment is part of an app and can't be deleted on its own. Delete the app instead"},
+	} {
+		srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(t, w, tc.status, apiEnvelope(false, tc.message, "", nil))
+		}))
+		_, err := api.NewClient(srv.URL, "tok").DeleteDeployment(context.Background(), "acme", "dep-1", "key-1")
+		var apiErr *api.Error
+		require.ErrorAs(t, err, &apiErr)
+		assert.Equal(t, tc.status, apiErr.StatusCode)
+		assert.Equal(t, tc.message, apiErr.Message)
+	}
+}

@@ -23,8 +23,8 @@ type SetDeploymentEnvVarRequest struct {
 	IsSecret *bool  `json:"is_secret,omitempty"`
 }
 
-// DeploymentOperation is returned when a deploy, restart or env apply is
-// queued.
+// DeploymentOperation is returned when a deploy, restart, env apply or delete
+// is queued.
 type DeploymentOperation struct {
 	OperationID string         `json:"operation_id"`
 	Status      string         `json:"status"`
