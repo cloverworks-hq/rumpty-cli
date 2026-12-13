@@ -21,6 +21,7 @@ import (
 	rumptylog "github.com/cloverworks-hq/rumpty-cli/internal/log"
 	"github.com/cloverworks-hq/rumpty-cli/internal/source"
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
+	"github.com/cloverworks-hq/rumpty-cli/pkg/rumptytoml"
 )
 
 const (
@@ -46,6 +47,8 @@ type FolderOptions struct {
 	JSON           bool
 	Detach         bool
 	IncludeSecrets bool
+
+	toml *rumptytoml.Config
 }
 
 func (o *FolderOptions) validate() error {
@@ -74,6 +77,7 @@ type folderResult struct {
 	Status     string       `json:"status,omitempty"`
 	URL        string       `json:"url"`
 	Source     sourceResult `json:"source"`
+	RumptyToml *tomlApplied `json:"rumpty_toml,omitempty"`
 }
 
 type sourceResult struct {
@@ -125,6 +129,14 @@ func Folder(ctx context.Context, rt *app.Runtime, path string, opts *FolderOptio
 	if err != nil {
 		return err
 	}
+	cfg, err := loadToml(path, "; nothing was uploaded or changed")
+	if err != nil {
+		return err
+	}
+	if err := checkTomlPort(cfg, opts.Port); err != nil {
+		return err
+	}
+	opts.toml = cfg
 	listing, err := scanFolder(rt.ErrOut(), path, dir)
 	if err != nil {
 		return err
@@ -147,7 +159,7 @@ func Folder(ctx context.Context, rt *app.Runtime, path string, opts *FolderOptio
 		return err
 	}
 	rt.Config.Workspace = target.workspace.Slug
-	result, err := startFolderDeploy(ctx, rt, dir, listing, target, opts.Message)
+	result, err := startFolderDeploy(ctx, rt, dir, listing, target, opts)
 	if err != nil {
 		return err
 	}
@@ -249,10 +261,19 @@ func deploymentURL(d *api.Deployment) string {
 	return d.DefaultPublicURL
 }
 
+type dryRunResult struct {
+	*source.Listing
+	RumptyToml *tomlApplied `json:"rumpty_toml,omitempty"`
+}
+
 func printDryRun(rt *app.Runtime, listing *source.Listing, opts *FolderOptions) error {
 	secrets := opts.checkSecrets(listing)
+	var plan *tomlApplied
+	if opts.toml != nil {
+		plan = tomlPlan(opts.toml)
+	}
 	if opts.JSON {
-		if err := term.WriteJSON(rt.Streams.Out, listing); err != nil {
+		if err := term.WriteJSON(rt.Streams.Out, dryRunResult{Listing: listing, RumptyToml: plan}); err != nil {
 			return err
 		}
 		return secrets
@@ -275,6 +296,9 @@ func printDryRun(rt *app.Runtime, listing *source.Listing, opts *FolderOptions) 
 	}
 	w := rt.ErrOut()
 	fmt.Fprintln(w, term.Muted(w, fmt.Sprintf("%s, %s (%s). Nothing was uploaded.", term.Plural(len(listing.Files), "file", "files"), term.Bytes(listing.TotalBytes), rules)))
+	if plan != nil {
+		printTomlPlan(w, plan)
+	}
 	return secrets
 }
 
@@ -289,13 +313,9 @@ func resolveTarget(ctx context.Context, rt *app.Runtime, dir string, opts *Folde
 	if err != nil {
 		return nil, err
 	}
-	var flagWS *api.Workspace
-	if rt.Config.WorkspaceSource() == config.WorkspaceFromFlag {
-		ws, err := findWorkspace(workspaces, rt.Config.Workspace)
-		if err != nil {
-			return nil, err
-		}
-		flagWS = &ws
+	flagWS, err := flagWorkspace(rt, workspaces)
+	if err != nil {
+		return nil, err
 	}
 
 	var target *folderTarget
@@ -321,6 +341,17 @@ func resolveTarget(ctx context.Context, rt *app.Runtime, dir string, opts *Folde
 		return nil, fmt.Errorf("%s builds from a git repository; deploy a folder to an app created with rumpty deploy, or use rumpty deploy redeploy %s", d.Slug, d.Slug)
 	}
 	return target, nil
+}
+
+func flagWorkspace(rt *app.Runtime, workspaces []api.Workspace) (*api.Workspace, error) {
+	if rt.Config.WorkspaceSource() != config.WorkspaceFromFlag {
+		return nil, nil
+	}
+	ws, err := findWorkspace(workspaces, rt.Config.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	return &ws, nil
 }
 
 func namedTarget(ctx context.Context, rt *app.Runtime, ref string, workspaces []api.Workspace, flagWS *api.Workspace, link *projectLink) (*folderTarget, error) {
@@ -414,6 +445,9 @@ func setupTarget(ctx context.Context, rt *app.Runtime, dir string, opts *FolderO
 		return nil, err
 	}
 	flags := &setupFlags{name: opts.Name, plan: opts.Plan, port: opts.Port, yes: opts.Yes}
+	if flags.port == 0 && opts.toml != nil && opts.toml.Run.Port != nil {
+		flags.port = *opts.toml.Run.Port
+	}
 	if flagWS != nil {
 		flags.workspace = flagWS.Slug
 	}
@@ -428,7 +462,7 @@ func setupTarget(ctx context.Context, rt *app.Runtime, dir string, opts *FolderO
 	return &folderTarget{workspace: answers.workspace, setup: &answers}, nil
 }
 
-func startFolderDeploy(ctx context.Context, rt *app.Runtime, dir string, listing *source.Listing, target *folderTarget, message string) (*folderResult, error) {
+func startFolderDeploy(ctx context.Context, rt *app.Runtime, dir string, listing *source.Listing, target *folderTarget, opts *FolderOptions) (*folderResult, error) {
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	src, err := packAndUpload(sigCtx, rt, dir, listing, target)
@@ -438,16 +472,38 @@ func startFolderDeploy(ctx context.Context, rt *app.Runtime, dir string, listing
 	if err != nil {
 		return nil, err
 	}
-	deployment, op, err := startDeploy(ctx, rt, target, src.UID, message)
+	var applied *tomlApplied
+	if opts.toml != nil {
+		if target.deployment == nil {
+			op, err := createDeployment(ctx, rt, target, src.UID, "", false)
+			if err != nil {
+				return nil, err
+			}
+			if target.deployment, err = opDeployment(target, &op); err != nil {
+				return nil, err
+			}
+			target.link(rt.ErrOut(), dir, target.deployment)
+		}
+		if sigCtx.Err() != nil {
+			return nil, errStoppedBeforeDeploy
+		}
+		if applied, err = applyToml(ctx, rt, target.workspace.Slug, target.deployment, opts.toml); err != nil {
+			return nil, err
+		}
+		if sigCtx.Err() != nil {
+			return nil, errStoppedBeforeDeploy
+		}
+	}
+	deployment, op, err := startDeploy(ctx, rt, target, src.UID, opts.Message)
 	if err != nil {
 		return nil, err
 	}
 	w := rt.ErrOut()
-	if target.writeLink {
-		saveLink(w, dir, target.workspace.UID, deployment)
-	}
+	target.link(w, dir, deployment)
 	fmt.Fprintln(w, term.Success(w, "Deploying "+deployment.Slug+runSuffix(&op)))
-	return newFolderResult(target.workspace.Slug, deployment, &op, src), nil
+	result := newFolderResult(target.workspace.Slug, deployment, &op, src)
+	result.RumptyToml = applied
+	return result, nil
 }
 
 func packAndUpload(ctx context.Context, rt *app.Runtime, dir string, listing *source.Listing, target *folderTarget) (sourceResult, error) {
@@ -519,19 +575,30 @@ func startDeploy(ctx context.Context, rt *app.Runtime, target *folderTarget, sou
 	if target.deployment != nil {
 		op, err = deploySource(ctx, rt, target, sourceUID, message)
 	} else {
-		op, err = createDeployment(ctx, rt, target, sourceUID, message)
+		op, err = createDeployment(ctx, rt, target, sourceUID, message, true)
 	}
 	if err != nil {
 		return nil, op, err
 	}
-	deployment := target.deployment
+	deployment, err := opDeployment(target, &op)
+	return deployment, op, err
+}
+
+func opDeployment(target *folderTarget, op *api.DeploymentOperation) (*api.Deployment, error) {
 	if op.Deployment != nil && op.Deployment.UID != "" {
-		deployment = op.Deployment
+		return op.Deployment, nil
 	}
-	if deployment == nil {
-		return nil, op, errors.New("the API did not return the new deployment; check with: rumpty deploy ls")
+	if target.deployment == nil {
+		return nil, errors.New("the API did not return the new deployment; check with: rumpty deploy ls")
 	}
-	return deployment, op, nil
+	return target.deployment, nil
+}
+
+func (t *folderTarget) link(w io.Writer, dir string, deployment *api.Deployment) {
+	if t.writeLink {
+		saveLink(w, dir, t.workspace.UID, deployment)
+		t.writeLink = false
+	}
 }
 
 func deploySource(ctx context.Context, rt *app.Runtime, target *folderTarget, sourceUID, message string) (api.DeploymentOperation, error) {
@@ -541,7 +608,7 @@ func deploySource(ctx context.Context, rt *app.Runtime, target *folderTarget, so
 	return rt.API().DeploySource(ctx, target.workspace.Slug, target.deployment.UID, req, api.NewIdempotencyKey())
 }
 
-func createDeployment(ctx context.Context, rt *app.Runtime, target *folderTarget, sourceUID, message string) (api.DeploymentOperation, error) {
+func createDeployment(ctx context.Context, rt *app.Runtime, target *folderTarget, sourceUID, message string, deployNow bool) (api.DeploymentOperation, error) {
 	w := rt.ErrOut()
 	if strings.TrimSpace(message) != "" {
 		fmt.Fprintln(w, term.Muted(w, "--message is not saved for the first deploy, which creates the app"))
@@ -549,12 +616,16 @@ func createDeployment(ctx context.Context, rt *app.Runtime, target *folderTarget
 	s := target.setup
 	spin := term.StartSpinner(w, "Creating "+s.name+" in "+target.workspace.Slug)
 	defer spin.Stop()
-	req := &api.CreateDeploymentRequest{Name: s.name, PlanSlug: s.plan.Slug, SourceUID: sourceUID, Port: s.port, DeployNow: true}
-	return rt.API().CreateDeployment(ctx, target.workspace.Slug, req, createKey(target.workspace.UID, s.name, sourceUID))
+	req := &api.CreateDeploymentRequest{Name: s.name, PlanSlug: s.plan.Slug, SourceUID: sourceUID, Port: s.port, DeployNow: deployNow}
+	return rt.API().CreateDeployment(ctx, target.workspace.Slug, req, createKey(target.workspace.UID, s.name, sourceUID, deployNow))
 }
 
-func createKey(workspaceUID, name, sourceUID string) string {
-	sum := sha256.Sum256([]byte(workspaceUID + "\x00" + name + "\x00" + sourceUID))
+func createKey(workspaceUID, name, sourceUID string, deployNow bool) string {
+	key := workspaceUID + "\x00" + name + "\x00" + sourceUID
+	if !deployNow {
+		key += "\x00settings-first"
+	}
+	sum := sha256.Sum256([]byte(key))
 	return createKeyPrefix + hex.EncodeToString(sum[:16])
 }
 

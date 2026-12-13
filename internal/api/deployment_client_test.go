@@ -157,3 +157,52 @@ func TestClient_DeleteDeployment_errors(t *testing.T) {
 		assert.Equal(t, tc.message, apiErr.Message)
 	}
 }
+
+func TestClient_UpdateDeployment_sendsOnlySetFields(t *testing.T) {
+	t.Parallel()
+
+	var method, path, workspace string
+	var body map[string]any
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path, workspace = r.Method, r.URL.EscapedPath(), r.Header.Get("X-Workspace-Slug")
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`{"uid":"dep-1","port":3000}`)))
+	}))
+
+	port, off := 3000, false
+	got, err := api.NewClient(srv.URL, "tok").UpdateDeployment(context.Background(), "acme", "dep-1", &api.UpdateDeploymentRequest{Port: &port, ScaleToZeroEnabled: &off})
+	require.NoError(t, err)
+	assert.Equal(t, http.MethodPatch, method)
+	assert.Equal(t, "/v1/deployments/dep-1", path)
+	assert.Equal(t, "acme", workspace)
+	assert.Equal(t, map[string]any{"port": float64(3000), "scale_to_zero_enabled": false}, body)
+	assert.Equal(t, 3000, got.Port)
+	assert.Nil(t, got.DockerfilePath)
+}
+
+func TestClient_GetDeployment_dockerfilePathPresence(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`{"uid":"dep-1","build_method":"auto","dockerfile_path":""}`)))
+	}))
+
+	got, err := api.NewClient(srv.URL, "tok").GetDeployment(context.Background(), "acme", "dep-1")
+	require.NoError(t, err)
+	require.NotNil(t, got.DockerfilePath)
+	assert.Empty(t, *got.DockerfilePath)
+}
+
+func TestClient_UpdateDeployment_rejected(t *testing.T) {
+	t.Parallel()
+
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, http.StatusBadRequest, apiEnvelope(false, "max_replicas is above your plan's limit of 1", "", nil))
+	}))
+
+	_, err := api.NewClient(srv.URL, "tok").UpdateDeployment(context.Background(), "acme", "dep-1", &api.UpdateDeploymentRequest{})
+	var apiErr *api.Error
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+	assert.Equal(t, "max_replicas is above your plan's limit of 1", apiErr.Message)
+}

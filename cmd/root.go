@@ -97,6 +97,8 @@ func NewRoot(rt *app.Runtime) *cobra.Command {
 		newAuditCmd(rt),
 		newDBCmd(rt),
 		newDeployCmd(rt),
+		newConfigCmd(rt),
+		newInitCmd(rt),
 		newSSHKeyCmd(rt),
 		newAPIKeyCmd(rt),
 		newBucketCmd(rt),

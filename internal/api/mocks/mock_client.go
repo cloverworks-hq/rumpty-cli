@@ -1845,6 +1845,21 @@ func (mr *MockClientAPIMockRecorder) UnexposeVMApp(ctx, workspace, vmUID, app, i
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UnexposeVMApp", reflect.TypeOf((*MockClientAPI)(nil).UnexposeVMApp), ctx, workspace, vmUID, app, idempotency)
 }
 
+// UpdateDeployment mocks base method.
+func (m *MockClientAPI) UpdateDeployment(ctx context.Context, workspace, uid string, req *api.UpdateDeploymentRequest) (api.Deployment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateDeployment", ctx, workspace, uid, req)
+	ret0, _ := ret[0].(api.Deployment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateDeployment indicates an expected call of UpdateDeployment.
+func (mr *MockClientAPIMockRecorder) UpdateDeployment(ctx, workspace, uid, req any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateDeployment", reflect.TypeOf((*MockClientAPI)(nil).UpdateDeployment), ctx, workspace, uid, req)
+}
+
 // UpdateLoadBalancer mocks base method.
 func (m *MockClientAPI) UpdateLoadBalancer(ctx context.Context, workspace, uid string, req *api.UpdateLoadBalancerRequest, idempotency string) (api.LoadBalancerOperationResult, error) {
 	m.ctrl.T.Helper()

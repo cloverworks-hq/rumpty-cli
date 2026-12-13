@@ -33,5 +33,5 @@ STRIPE_SECRET = "sk_live"
 	// Output:
 	// apps/api 8080 true production
 	// rumpty.toml:3: unknown key "prot" in [run]; did you mean "port"?
-	// rumpty.toml:6: STRIPE_SECRET looks like a secret; set it with rumpty deploy env set --secret instead
+	// rumpty.toml:6: STRIPE_SECRET looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret
 }
