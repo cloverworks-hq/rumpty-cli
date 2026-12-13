@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strconv"
 )
+
+const BuildMethodField = ""
 
 // Deployment is one RumptyCloud deployment as the API returns it.
 type Deployment struct {
@@ -62,6 +65,7 @@ type Deployment struct {
 	GitRepoID              string               `json:"git_repo_id,omitempty"`
 	ScaleToZeroIdleMinutes int                  `json:"scale_to_zero_idle_minutes,omitempty"`
 	TargetRequestRate      int                  `json:"target_request_rate,omitempty"`
+	DockerfilePath         *string              `json:"dockerfile_path,omitempty"`
 	Previews               []DeploymentPreview  `json:"previews,omitempty"`
 	Crashloop              *DeploymentCrashloop `json:"crashloop,omitempty"`
 }
@@ -89,6 +93,41 @@ type DeploymentCrashloop struct {
 func (c *Client) GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error) {
 	var data Deployment
 	err := c.getWithOptions(ctx, "/v1/deployments/"+url.PathEscape(uid), &data, workspaceRequestOptions(workspace, ""))
+	return data, err
+}
+
+type UpdateDeploymentRequest struct {
+	RootDirectory          *string `json:"root_directory,omitempty"`
+	BuildMethod            *string `json:"-"`
+	DockerfilePath         *string `json:"dockerfile_path,omitempty"`
+	BuildCommand           *string `json:"build_command,omitempty"`
+	StartCommand           *string `json:"start_command,omitempty"`
+	Port                   *int    `json:"port,omitempty"`
+	HealthCheckPath        *string `json:"health_check_path,omitempty"`
+	MinReplicas            *int    `json:"min_replicas,omitempty"`
+	MaxReplicas            *int    `json:"max_replicas,omitempty"`
+	TargetRequestRate      *int    `json:"target_request_rate,omitempty"`
+	ScaleToZeroEnabled     *bool   `json:"scale_to_zero_enabled,omitempty"`
+	ScaleToZeroIdleMinutes *int    `json:"scale_to_zero_idle_minutes,omitempty"`
+}
+
+func (r *UpdateDeploymentRequest) MarshalJSON() ([]byte, error) {
+	type fields UpdateDeploymentRequest
+	data, err := json.Marshal((*fields)(r))
+	if err != nil || r.BuildMethod == nil || BuildMethodField == "" {
+		return data, err
+	}
+	var body map[string]any
+	if err := json.Unmarshal(data, &body); err != nil {
+		return nil, err
+	}
+	body[BuildMethodField] = *r.BuildMethod
+	return json.Marshal(body)
+}
+
+func (c *Client) UpdateDeployment(ctx context.Context, workspace, uid string, req *UpdateDeploymentRequest) (Deployment, error) {
+	var data Deployment
+	err := c.patch(ctx, deploymentPath(uid), req, &data, workspaceRequestOptions(workspace, ""))
 	return data, err
 }
 

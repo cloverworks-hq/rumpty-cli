@@ -138,6 +138,8 @@ Add `--watch` to keep syncing as files change, or `--daemon` to do the same in a
 | `k8s` | List (`ls`) clusters with status badges and a count in interactive terminals; view (`get`) cluster details; both support `-o json`. Also create and delete clusters and fetch kubeconfigs |
 | `deploy [path]` | Deploy a local folder (default `.`) without git: packs it, uploads it and streams the build; see [Deploy a Folder](#deploy-a-folder) |
 | `deploy` subcommands | List deployments (`ls`), show one with its recent runs and daily run counts (`get`, supports `-o json`) and list its runs (`runs`); show build logs or app output (`logs`, `-f`, `--app`); manage variables (`env ls/set/unset`); `redeploy`, `rollback` and `restart`; delete one (`rm`, asks to confirm; `--yes` skips it, `--detach`, `--json`) |
+| `init [path]` | Write a starter `rumpty.toml`; see [Deploy settings in rumpty.toml](#deploy-settings-in-rumptytoml) |
+| `config` | Check a `rumpty.toml` offline (`validate`) or write one from a deployment's current settings (`pull`) |
 | `completion` | Generate shell autocompletion script |
 | `version` | Show the CLI version; `--check` looks for a newer release; `-o json` for scripts |
 
@@ -165,6 +167,18 @@ What gets uploaded:
 `--dry-run` lists the files that would be uploaded and their total size. `--detach` returns once the deploy has started, `--message` saves a note with the run, and `--json` prints the deployment, run, URL and uploaded source as JSON. Ctrl-C while the build streams stops watching; the deploy keeps going.
 
 A folder named like a `deploy` subcommand, such as `logs`, is deployed with `rumpty deploy ./logs`.
+
+### Deploy settings in rumpty.toml
+
+A [`rumpty.toml`](docs/rumpty-toml.md) at the top of the folder keeps the app's settings next to its code:
+
+```sh
+rumpty init                      # write a starter file (--force replaces one)
+rumpty config validate           # check it offline; exits 1 with each problem and its line
+rumpty config pull               # write it from the linked deployment (--deployment, --include-env, - for stdout)
+```
+
+`rumpty deploy` checks the file before uploading anything and stops on any problem. Then it saves the settings the file sets, and only those, plus its `[env]` variables as plain (not secret) variables, and deploys. It prints what it applied, for example `Applied rumpty.toml: port, start command, health path, scale, 2 env vars`; `--json` adds it under `rumpty_toml`. A new deployment takes its port from the file instead of asking. If the server refuses a value, nothing is deployed. `--dry-run` shows what the file would change without changing anything.
 
 ## Expose a VM Service
 

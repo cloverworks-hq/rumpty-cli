@@ -310,7 +310,7 @@ func (p *parser) env(t map[string]any) map[string]string {
 			p.failf(keyPath, "%s looks like a secret; a public name would expose it in browser code, and rumpty.toml is committed to the repo", name)
 			continue
 		case !isPublicName(k) && looksSecret(k):
-			p.failf(keyPath, "%s looks like a secret; set it with rumpty deploy env set --secret instead", name)
+			p.failf(keyPath, "%s looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret", name)
 			continue
 		}
 		s, ok := t[k].(string)

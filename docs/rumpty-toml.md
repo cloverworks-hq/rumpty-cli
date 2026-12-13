@@ -53,7 +53,7 @@ This file only checks the shape of each value. The server may still refuse value
 - Values must be strings: write `WORKERS = "4"`, not `WORKERS = 4`.
 - Names use letters, digits and `_`, and don't start with a digit.
 - Names starting with `RUMPTY_` are reserved.
-- Names that look like secrets are rejected: names ending in `_KEY`, `_KEY_ID`, `_SECRET` or `_TOKEN`, or containing `PASSWORD`, `PASSWD`, `PRIVATE_KEY`, `CREDENTIALS`, `API_KEY`, `APIKEY` or `ACCESS_KEY`. Don't commit secrets: set them with `rumpty deploy env set --secret`.
+- Names that look like secrets are rejected: names ending in `_KEY`, `_KEY_ID`, `_SECRET` or `_TOKEN`, or containing `PASSWORD`, `PASSWD`, `PRIVATE_KEY`, `CREDENTIALS`, `API_KEY`, `APIKEY` or `ACCESS_KEY`. Don't commit secrets: set them with `rumpty deploy env set`, which stores new variables as secret.
 - Names meant to be public are always allowed: names starting with `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `NUXT_PUBLIC_`, `GATSBY_` or `REACT_APP_`, names containing `PUBLISHABLE`, and names ending in `_PUBLIC_KEY`. A public name that still contains `PASSWORD`, `PASSWD`, `SECRET`, `PRIVATE_KEY` or `CREDENTIALS` is rejected, because it would be exposed in browser code. These values usually end up in browser code, so only put values here that are safe to publish.
 - At most 200 variables, each value at most 32 KiB.
 
@@ -75,10 +75,18 @@ Problems are reported with the line they are on, all at once, sorted by line:
 ```text
 rumpty.toml:6: run.port must be an integer, not a string; remove the quotes
 rumpty.toml:9: unknown key "methd" in [build]; did you mean "method"?
-rumpty.toml:12: API_KEY looks like a secret; set it with rumpty deploy env set --secret instead
+rumpty.toml:12: API_KEY looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret
 ```
 
 Unknown keys and sections are errors. The file can be at most 64 KiB, with at most 1000 keys.
+
+## Applying the file
+
+`rumpty deploy` reads the file at the top of the folder it deploys. It stops before uploading anything if the file has a problem, then saves the fields the file sets on the deployment, sets each `[env]` variable as a plain (not secret) variable when its value differs, and deploys. A variable that is a secret on the deployment is left as it is. The CLI only adds and changes variables; it does not yet remove ones deleted from `[env]`. `rumpty deploy --dry-run` shows what would be applied.
+
+`build.method` and `build.dockerfile` are applied once the server supports them; until then `rumpty deploy` warns that they are ignored, and `rumpty config pull` leaves them out. Deploys from a git push apply the file once the server supports it.
+
+`rumpty init` writes a starter file, `rumpty config validate` checks one offline, and `rumpty config pull` writes one from a deployment's current settings.
 
 ## Go package
 

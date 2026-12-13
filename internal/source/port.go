@@ -29,13 +29,17 @@ func ValidPort(port int) bool {
 }
 
 func DetectPort(dir string) int {
-	if port, ok := dockerfilePort(filepath.Join(dir, dockerfile)); ok {
-		return port
-	}
-	if port, ok := packageJSONPort(filepath.Join(dir, packageJSON)); ok {
+	if port, ok := FindPort(dir); ok {
 		return port
 	}
 	return defaultPort
+}
+
+func FindPort(dir string) (int, bool) {
+	if port, ok := dockerfilePort(filepath.Join(dir, dockerfile)); ok {
+		return port, true
+	}
+	return packageJSONPort(filepath.Join(dir, packageJSON))
 }
 
 func dockerfilePort(file string) (int, bool) {
