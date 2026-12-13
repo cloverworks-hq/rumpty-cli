@@ -2,11 +2,11 @@
 # Rumpty CLI installer — https://get.rumptycloud.com
 #
 #   curl -fsSL https://get.rumptycloud.com | sh
-#   curl -fsSL https://get.rumptycloud.com | RUMPTY_VERSION=v0.0.3 sh
+#   curl -fsSL https://get.rumptycloud.com | RUMPTY_VERSION=v1.3.0 sh
 #   curl -fsSL https://get.rumptycloud.com | RUMPTY_INSTALL_DIR="$HOME/.local/bin" sh
 #
 # Env overrides:
-#   RUMPTY_VERSION      Install a specific tag (e.g. v0.0.3). Default: latest release.
+#   RUMPTY_VERSION      Install a specific tag (e.g. v1.3.0). Default: latest release.
 #   RUMPTY_INSTALL_DIR  Where to place the binary. Default: /usr/local/bin
 #                       (falls back to $HOME/.local/bin when not writable).
 #   RUMPTY_BASE_URL     Base URL for release archives. Default: GitHub releases.
@@ -14,6 +14,8 @@
 #   RUMPTY_SKIP_VERIFY  Set to 1 to install even when the checksum or signature
 #                       is missing. A checksum or signature that does not
 #                       match always stops the install. Not recommended.
+
+main() {
 set -eu
 
 REPO="cloverworks-hq/rumpty-cli"
@@ -21,14 +23,14 @@ BIN="rumpty"
 BASE_URL="${RUMPTY_BASE_URL:-https://github.com/${REPO}/releases/download}"
 INSTALL_DIR="${RUMPTY_INSTALL_DIR:-/usr/local/bin}"
 
-info()  { printf '%b==>%b %s\n' "$BLUE" "$RESET" "$1"; }
-warn()  { printf '%bwarn:%b %s\n' "$YELLOW" "$RESET" "$1" >&2; }
-error() { printf '%berror:%b %s\n' "$RED" "$RESET" "$1" >&2; exit 1; }
-
 # --- Branding ---------------------------------------------------------------
 ORANGE='\033[38;5;208m'; BOLD='\033[1m'; DIM='\033[2m'; RESET='\033[0m'
 BLUE='\033[1;34m'; YELLOW='\033[1;33m'; RED='\033[1;31m'
 if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then ORANGE=''; BOLD=''; DIM=''; RESET=''; BLUE=''; YELLOW=''; RED=''; fi
+
+info()  { printf '%b==>%b %s\n' "$BLUE" "$RESET" "$1"; }
+warn()  { printf '%bwarn:%b %s\n' "$YELLOW" "$RESET" "$1" >&2; }
+error() { printf '%berror:%b %s\n' "$RED" "$RESET" "$1" >&2; exit 1; }
 
 banner() {
   printf '%b' "$ORANGE"
@@ -44,11 +46,11 @@ ART
 
 # --- Downloader (curl or wget) ---------------------------------------------
 if command -v curl >/dev/null 2>&1; then
-  dl()  { curl -fsSL "$1"; }          # to stdout
-  dlo() { curl -fsSL -o "$1" "$2"; }  # to file
+  dlo() { curl -fsSL -o "$1" "$2"; }
+  final_url() { curl -fsSLI -o /dev/null -w '%{url_effective}' "$1"; }
 elif command -v wget >/dev/null 2>&1; then
-  dl()  { wget -qO- "$1"; }
   dlo() { wget -qO "$1" "$2"; }
+  final_url() { wget -S --spider "$1" 2>&1 | tr -d '\r' | sed -n 's/^ *[Ll]ocation: *\([^ ]*\).*/\1/p' | tail -n1; }
 else
   error "need curl or wget installed"
 fi
@@ -66,19 +68,21 @@ case "$ARCH" in
   aarch64|arm64) ARCH=arm64 ;;
   *) error "unsupported architecture: $ARCH" ;;
 esac
+if [ "$OS" = darwin ] && [ "$ARCH" = amd64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
+  ARCH=arm64
+fi
 
 # --- Resolve version --------------------------------------------------------
 TAG="${RUMPTY_VERSION:-}"
 if [ -z "$TAG" ]; then
   info "Resolving latest release..."
-  TAG="$(dl "https://api.github.com/repos/${REPO}/releases/latest" \
-    | grep '"tag_name"' | head -n1 \
-    | sed -E 's/.*"tag_name" *: *"([^"]+)".*/\1/')"
-  [ -n "$TAG" ] || error "could not resolve latest version; pass RUMPTY_VERSION=vX.Y.Z"
+  LATEST_URL="$(final_url "https://github.com/${REPO}/releases/latest" || true)"
+  TAG="${LATEST_URL##*/tag/}"
+  printf '%s\n' "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' \
+    || error "could not resolve latest version; pass RUMPTY_VERSION=vX.Y.Z"
 fi
 VERSION="${TAG#v}"   # goreleaser archives drop the leading v
 
-# Releases from v0.0.8 on are signed; a missing signature for them is an error.
 version_at_least() {
   printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1 | grep -qx "$2"
 }
@@ -86,9 +90,63 @@ skip_or_fail() {
   if [ "${RUMPTY_SKIP_VERIFY:-}" = "1" ]; then warn "$1; installing anyway (RUMPTY_SKIP_VERIFY=1)"; else error "$1; set RUMPTY_SKIP_VERIFY=1 to install anyway"; fi
 }
 
+# Releases from v0.0.8 on are signed; a missing signature for them is an error.
+signature_required() { version_at_least "$VERSION" 0.0.8; }
+# Releases before the organisation rename were signed as Sanmo-Labs.
+signer_for_tag() {
+  case "$1" in
+    v0.0.8|v0.0.9|v0.0.10|v0.0.11) echo "Sanmo-Labs/rumpty-cli" ;;
+    *) echo "$REPO" ;;
+  esac
+}
+
 ARCHIVE="rumpty-cli_${VERSION}_${OS}_${ARCH}.tar.gz"
 URL="${BASE_URL}/${TAG}/${ARCHIVE}"
 SUMS_URL="${BASE_URL}/${TAG}/rumpty-cli_${VERSION}_checksums.txt"
+
+verify_checksum() {
+  CHECKSUM_OK=0
+  if ! dlo "$TMP/checksums.txt" "$SUMS_URL" 2>/dev/null; then
+    skip_or_fail "checksums for ${TAG} not found"
+    return 0
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum"
+  elif command -v shasum >/dev/null 2>&1; then SHA="shasum -a 256"
+  else
+    skip_or_fail "no sha256sum or shasum to verify the download"
+    return 0
+  fi
+  EXPECTED="$(awk -v f="$ARCHIVE" '$2 == f || $2 == "*" f { print $1 }' "$TMP/checksums.txt")"
+  case "$EXPECTED" in
+    *[!0-9a-f]*|"") error "checksums for ${TAG} have no valid entry for ${ARCHIVE}" ;;
+  esac
+  [ "${#EXPECTED}" -eq 64 ] || error "checksums for ${TAG} have no valid entry for ${ARCHIVE}"
+  ACTUAL="$($SHA "$TMP/$ARCHIVE" | awk '{ print $1 }')"
+  [ "$EXPECTED" = "$ACTUAL" ] || error "checksum verification failed"
+  info "Checksum OK"
+  CHECKSUM_OK=1
+}
+
+verify_signature() {
+  if ! command -v cosign >/dev/null 2>&1; then
+    info "Install cosign to also verify the release signature"
+    return 0
+  fi
+  if ! dlo "$TMP/checksums.txt.sigstore.json" "${SUMS_URL}.sigstore.json" 2>/dev/null; then
+    if signature_required; then
+      skip_or_fail "signature for ${TAG} is missing"
+    else
+      warn "no signature for ${TAG}; skipping signature verification"
+    fi
+    return 0
+  fi
+  cosign verify-blob \
+    --bundle "$TMP/checksums.txt.sigstore.json" \
+    --certificate-identity "https://github.com/$(signer_for_tag "$TAG")/.github/workflows/release.yml@refs/tags/${TAG}" \
+    --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+    "$TMP/checksums.txt" >/dev/null 2>&1 || error "signature verification failed"
+  info "Signature OK"
+}
 
 # --- Download + verify ------------------------------------------------------
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT INT TERM
@@ -96,56 +154,19 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT INT TERM
 info "Downloading ${BIN} ${TAG} (${OS}/${ARCH})..."
 dlo "$TMP/$ARCHIVE" "$URL" || error "download failed: $URL"
 
-if dlo "$TMP/checksums.txt" "$SUMS_URL" 2>/dev/null; then
-  if command -v sha256sum >/dev/null 2>&1; then SHA="sha256sum";
-  elif command -v shasum >/dev/null 2>&1; then SHA="shasum -a 256"; else SHA=""; fi
-  if [ -n "$SHA" ]; then
-    EXPECTED="$(awk -v f="$ARCHIVE" '$2 == f || $2 == "*" f { print $1 }' "$TMP/checksums.txt")"
-    ACTUAL="$($SHA "$TMP/$ARCHIVE" | awk '{ print $1 }')"
-    case "$EXPECTED" in
-      *[!0-9a-f]*|"") error "checksums for ${TAG} have no valid entry for ${ARCHIVE}" ;;
-    esac
-    [ "${#EXPECTED}" -eq 64 ] || error "checksums for ${TAG} have no valid entry for ${ARCHIVE}"
-    if [ "$EXPECTED" = "$ACTUAL" ]; then
-      info "Checksum OK"
-    else
-      error "checksum verification failed"
-    fi
-    if command -v cosign >/dev/null 2>&1; then
-      SIGNER="$REPO"
-      # Releases before the organisation rename were signed as Sanmo-Labs.
-      case "$TAG" in v0.0.8|v0.0.9|v0.0.10|v0.0.11) SIGNER="Sanmo-Labs/rumpty-cli" ;; esac
-      if dlo "$TMP/checksums.txt.sigstore.json" "${SUMS_URL}.sigstore.json" 2>/dev/null; then
-        if cosign verify-blob \
-          --bundle "$TMP/checksums.txt.sigstore.json" \
-          --certificate-identity "https://github.com/${SIGNER}/.github/workflows/release.yml@refs/tags/${TAG}" \
-          --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-          "$TMP/checksums.txt" >/dev/null 2>&1; then
-          info "Signature OK"
-        else
-          error "signature verification failed"
-        fi
-      elif version_at_least "$VERSION" 0.0.8; then
-        skip_or_fail "signature for ${TAG} is missing"
-      else
-        warn "no signature for ${TAG}; skipping signature verification"
-      fi
-    else
-      info "Install cosign to also verify the release signature"
-    fi
-  else
-    skip_or_fail "no sha256sum or shasum to verify the download"
-  fi
-else
-  skip_or_fail "checksums for ${TAG} not found"
-fi
+verify_checksum
+if [ "$CHECKSUM_OK" = 1 ]; then verify_signature; fi
 
 # --- Extract + install ------------------------------------------------------
 tar -xzf "$TMP/$ARCHIVE" -C "$TMP" || error "failed to extract archive"
 [ -f "$TMP/$BIN" ] || error "binary '$BIN' not found in archive"
 
 install_to() {
-  mkdir -p "$1" 2>/dev/null || return 1
+  if ! mkdir -p "$1" 2>/dev/null; then
+    [ "${2:-}" = sudo_mkdir ] && command -v sudo >/dev/null 2>&1 || return 1
+    info "Creating $1 (requires sudo)"
+    sudo mkdir -p "$1" || return 1
+  fi
   if [ -w "$1" ]; then
     install -m 0755 "$TMP/$BIN" "$1/$BIN"
   elif command -v sudo >/dev/null 2>&1; then
@@ -156,7 +177,7 @@ install_to() {
   fi
 }
 
-if ! install_to "$INSTALL_DIR"; then
+if ! install_to "$INSTALL_DIR" sudo_mkdir; then
   warn "cannot write to $INSTALL_DIR; falling back to \$HOME/.local/bin"
   INSTALL_DIR="$HOME/.local/bin"
   install_to "$INSTALL_DIR" || error "install failed"
@@ -181,3 +202,6 @@ printf '  %b2.%b Open your first VM  rumpty ssh <vm-name> --ws <workspace>\n\n' 
 printf '  %bFor CI or scripts, create an API key at%b %bhttps://console.rumptycloud.com/profile%b\n' "$DIM" "$RESET" "$ORANGE" "$RESET"
 printf '  %band pipe it to%b rumpty login --token-stdin %bor set RUMPTY_API_KEY.%b\n\n' "$DIM" "$RESET" "$DIM" "$RESET"
 printf '  %bManage everything at%b %bhttps://console.rumptycloud.com%b\n\n' "$DIM" "$RESET" "$ORANGE" "$RESET"
+}
+
+main "$@"
