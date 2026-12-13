@@ -3,6 +3,7 @@ package lb
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -79,6 +80,8 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 	field("URL", term.Link(w, orDash(lb.URL)))
 	field("Backend", fmt.Sprintf("%s on port %d", strings.ToUpper(orDefault(lb.TargetProtocol, "http")), lb.TargetPort))
 	field("Health check", healthCheckSummary(&lb.HealthCheck))
+	field("Algorithm", orDefault(lb.Algorithm, DefaultAlgorithm))
+	field("Slow start", slowStartSummary(lb.SlowStart))
 	field("Sticky sessions", stickySummary(&lb.StickySessions))
 	field("Allowed IPs", allowedSummary(lb.AllowedCIDRs))
 	field("UID", lb.UID)
@@ -88,13 +91,14 @@ func Get(ctx context.Context, rt *app.Runtime, ref string, format term.OutputFor
 		fmt.Fprintln(w, "No targets.")
 		return nil
 	}
-	targets := term.NewTable(w, "TARGET", "HEALTH", "VM STATUS", "VM UID")
+	targets := term.NewTable(w, "TARGET", "HEALTH", "VM STATUS", "VM UID", "WEIGHT")
 	for i := range lb.Targets {
 		targets.Row(
 			orDash(lb.Targets[i].VMName),
 			targetHealth(w, &health, lb.Targets[i].VMUID),
 			term.StatusBadge(w, orDash(lb.Targets[i].VMStatus)),
 			lb.Targets[i].VMUID,
+			strconv.Itoa(targetWeight(&lb.Targets[i])),
 		)
 	}
 	return targets.Render()
@@ -110,6 +114,31 @@ func healthCheckSummary(hc *api.LoadBalancerHealthCheck) string {
 	}
 	return fmt.Sprintf("%s every %ds, timeout %ds, healthy after %d, unhealthy after %d",
 		check, hc.IntervalSeconds, hc.TimeoutSeconds, hc.HealthyThreshold, hc.UnhealthyThreshold)
+}
+
+func slowStartSummary(seconds int) string {
+	if seconds <= 0 {
+		return "off"
+	}
+	return fmt.Sprintf("%ds", seconds)
+}
+
+func targetWeight(t *api.LoadBalancerTarget) int {
+	if t.Weight < MinWeight {
+		return MinWeight
+	}
+	return t.Weight
+}
+
+func targetWeights(lb *api.LoadBalancer) string {
+	if len(lb.Targets) == 0 {
+		return "—"
+	}
+	names := make([]string, len(lb.Targets))
+	for i := range lb.Targets {
+		names[i] = fmt.Sprintf("%s (weight %d)", orDefault(lb.Targets[i].VMName, lb.Targets[i].VMUID), targetWeight(&lb.Targets[i]))
+	}
+	return strings.Join(names, ", ")
 }
 
 func stickySummary(s *api.LoadBalancerStickySessions) string {

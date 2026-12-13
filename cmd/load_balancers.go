@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -19,7 +20,9 @@ func newLoadBalancersCmd(rt *app.Runtime) *cobra.Command {
 		Aliases: []string{"lb", "load-balancers"},
 		Short:   "Manage load balancers",
 		Long: `Put 1 to 10 VMs behind one HTTPS address. Requests go to the VMs that pass
-the health check, round robin, or pinned to one VM with sticky sessions.
+the health check: round robin (the default), to the VM with the fewest active
+requests, by client IP, or pinned to one VM with sticky sessions. Give a VM a
+higher weight to send it a bigger share of traffic.
 
 ` + lbPricing,
 		Example: `  rumpty lb ls
@@ -28,6 +31,8 @@ the health check, round robin, or pinned to one VM with sticky sessions.
   rumpty lb traffic web --range 24h
   rumpty lb add-target web web-3
   rumpty lb remove-target web web-1
+  rumpty lb update-target web web-3 --weight 3
+  rumpty lb update web --algorithm least_requests --slow-start 30
   rumpty lb update web --sticky --allow 203.0.113.0/24
   rumpty lb delete web`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -47,6 +52,7 @@ the health check, round robin, or pinned to one VM with sticky sessions.
 		newLBDeleteCmd(rt),
 		newLBAddTargetCmd(rt),
 		newLBRemoveTargetCmd(rt),
+		newLBUpdateTargetCmd(rt),
 	)
 	return cmd
 }
@@ -141,6 +147,8 @@ type lbFlags struct {
 	sticky             bool
 	allow              []string
 	allowAll           bool
+	algorithm          string
+	slowStart          int
 }
 
 func (f *lbFlags) register(cmd *cobra.Command, rt *app.Runtime, update bool) {
@@ -169,6 +177,9 @@ func (f *lbFlags) register(cmd *cobra.Command, rt *app.Runtime, update bool) {
 		fs.StringSliceVar(&f.allow, "allow", nil, "Client CIDR allowed to connect (repeatable); default allows everyone")
 	}
 
+	fs.StringVar(&f.algorithm, "algorithm", "", "How requests are spread: "+strings.Join(lb.Algorithms, ", ")+" (default round_robin)")
+	fs.IntVar(&f.slowStart, "slow-start", 0, fmt.Sprintf("Seconds to ramp up traffic to a VM that just became healthy, 0 (off) to %d; round_robin and least_requests only, not with --sticky", lb.MaxSlowStart))
+
 	_ = cmd.RegisterFlagCompletionFunc("vm", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 		slugs, ok := vmSlugs(cmd, rt)
 		if !ok {
@@ -178,6 +189,7 @@ func (f *lbFlags) register(cmd *cobra.Command, rt *app.Runtime, update bool) {
 	})
 	_ = cmd.RegisterFlagCompletionFunc("protocol", cobra.FixedCompletions([]string{"http", "grpc"}, cobra.ShellCompDirectiveNoFileComp))
 	_ = cmd.RegisterFlagCompletionFunc("health-protocol", cobra.FixedCompletions([]string{"http", "tcp"}, cobra.ShellCompDirectiveNoFileComp))
+	_ = cmd.RegisterFlagCompletionFunc("algorithm", cobra.FixedCompletions(lb.Algorithms, cobra.ShellCompDirectiveNoFileComp))
 }
 
 // settings returns only the fields whose flags were set, so update leaves
@@ -217,6 +229,13 @@ func (f *lbFlags) settings(cmd *cobra.Command) (*lb.Settings, error) {
 	if changed("sticky") {
 		s.Sticky = &f.sticky
 	}
+	if changed("algorithm") {
+		v := strings.ToLower(strings.TrimSpace(f.algorithm))
+		s.Algorithm = &v
+	}
+	if changed("slow-start") {
+		s.SlowStart = &f.slowStart
+	}
 	if changed("allow") {
 		cidrs := make([]string, 0, len(f.allow))
 		for _, c := range f.allow {
@@ -255,9 +274,14 @@ health checks.
 		Example: `  rumpty lb create web --vm web-1 --vm web-2 --port 8080
   rumpty lb create web --vm web-1,web-2 -p 8080 --health-path /healthz --sticky
   rumpty lb create api --vm api-1 --port 50051 --protocol grpc
-  rumpty lb create admin --vm admin-1 --port 3000 --allow 203.0.113.0/24`,
+  rumpty lb create admin --vm admin-1 --port 3000 --allow 203.0.113.0/24
+  rumpty lb create web --vm web-1,web-2 -p 8080 --algorithm least_requests --slow-start 30`,
 		Args: exactArgs(1, "missing load balancer name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			s, err := flags.settings(cmd)
+			if err != nil {
+				return err
+			}
 			if err := rt.Config.ValidateForSSH(); err != nil {
 				return config.NewUsageError("%v", err)
 			}
@@ -266,10 +290,6 @@ health checks.
 			}
 			if !cmd.Flags().Changed("port") {
 				return config.NewUsageError("--port is required")
-			}
-			s, err := flags.settings(cmd)
-			if err != nil {
-				return err
 			}
 			return lb.Create(cmd.Context(), rt, args[0], s)
 		},
@@ -285,23 +305,25 @@ func newLBUpdateCmd(rt *app.Runtime) *cobra.Command {
 		Short: "Change a load balancer's settings or targets",
 		Long: `Change any setting except the name. Flags you leave out keep their current
 values. --vm replaces the whole target list; use add-target and remove-target
-to change one VM at a time. The command waits until the change is live.
+to change one VM at a time, and update-target to change a VM's weight. VMs that
+stay in the list keep their weight. The command waits until the change is live.
 
 gRPC load balancers use TCP health checks.`,
 		Example: `  rumpty lb update web --health-path /ready --health-interval 5
   rumpty lb update web --vm web-1 --vm web-2 --vm web-3
   rumpty lb update web --sticky=false
+  rumpty lb update web --algorithm source_ip --slow-start 0
   rumpty lb update web --allow 203.0.113.0/24 --allow 198.51.100.7/32
   rumpty lb update web --allow-all`,
 		Args:              exactArgs(1, "missing load balancer name"),
 		ValidArgsFunction: completeLoadBalancerNames(rt),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := rt.Config.ValidateForSSH(); err != nil {
-				return config.NewUsageError("%v", err)
-			}
 			s, err := flags.settings(cmd)
 			if err != nil {
 				return err
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
 			}
 			if s.VMs != nil && len(s.VMs) == 0 {
 				return config.NewUsageError("--vm needs at least one VM")
@@ -340,12 +362,18 @@ changed. Asks for confirmation unless you pass --yes.`,
 }
 
 func newLBAddTargetCmd(rt *app.Runtime) *cobra.Command {
+	var weight int
 	cmd := &cobra.Command{
 		Use:   "add-target <load-balancer> <vm>...",
 		Short: "Send traffic to more VMs",
-		Long:  "Add one or more VMs to a load balancer. VMs that are already targets are skipped. A load balancer can have at most 10 targets.",
+		Long: `Add one or more VMs to a load balancer. VMs that are already targets are skipped. A load balancer can have at most 10 targets.
+
+--weight sets every added VM's share of traffic relative to the other targets
+(default 1). It does not change VMs that are already targets; use update-target
+for those.`,
 		Example: `  rumpty lb add-target web web-3
-  rumpty lb add-target web web-3 web-4`,
+  rumpty lb add-target web web-3 web-4
+  rumpty lb add-target web web-5 --weight 3`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			switch len(args) {
 			case 0:
@@ -357,12 +385,20 @@ func newLBAddTargetCmd(rt *app.Runtime) *cobra.Command {
 		},
 		ValidArgsFunction: completeLBThenVMs(rt, -1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			var w *int
+			if cmd.Flags().Changed("weight") {
+				if err := lb.ValidateWeight(weight); err != nil {
+					return config.NewUsageError("%v", err)
+				}
+				w = &weight
+			}
 			if err := rt.Config.ValidateForSSH(); err != nil {
 				return config.NewUsageError("%v", err)
 			}
-			return lb.AddTargets(cmd.Context(), rt, args[0], args[1:])
+			return lb.AddTargets(cmd.Context(), rt, args[0], args[1:], w)
 		},
 	}
+	cmd.Flags().IntVar(&weight, "weight", 0, fmt.Sprintf("Share of traffic for the added VMs, %d to %d (default 1)", lb.MinWeight, lb.MaxWeight))
 	return cmd
 }
 
@@ -381,6 +417,35 @@ func newLBRemoveTargetCmd(rt *app.Runtime) *cobra.Command {
 			return lb.RemoveTarget(cmd.Context(), rt, args[0], args[1])
 		},
 	}
+	return cmd
+}
+
+func newLBUpdateTargetCmd(rt *app.Runtime) *cobra.Command {
+	var weight int
+	cmd := &cobra.Command{
+		Use:   "update-target <load-balancer> <vm> --weight <n>",
+		Short: "Change how much traffic a VM gets",
+		Long: fmt.Sprintf(`Change the weight of one VM that is already a target. Each VM gets a share of
+traffic in proportion to its weight, %d to %d; new targets start at 1.
+The command waits until the change is live.`, lb.MinWeight, lb.MaxWeight),
+		Example: `  rumpty lb update-target web web-3 --weight 3
+  rumpty lb update-target web web-1 --weight 1`,
+		Args:              exactArgs(2, "usage: rumpty lb update-target <load-balancer> <vm> --weight <n>"),
+		ValidArgsFunction: completeLBThenVMs(rt, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !cmd.Flags().Changed("weight") {
+				return config.NewUsageError("--weight is required")
+			}
+			if err := lb.ValidateWeight(weight); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			if err := rt.Config.ValidateForSSH(); err != nil {
+				return config.NewUsageError("%v", err)
+			}
+			return lb.SetTargetWeight(cmd.Context(), rt, args[0], args[1], weight)
+		},
+	}
+	cmd.Flags().IntVar(&weight, "weight", 0, fmt.Sprintf("Share of traffic for this VM, %d to %d (required)", lb.MinWeight, lb.MaxWeight))
 	return cmd
 }
 

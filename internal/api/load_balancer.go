@@ -26,6 +26,8 @@ type CreateLoadBalancerRequest struct {
 	HealthCheck    *LoadBalancerHealthCheckInput `json:"health_check,omitempty"`
 	StickySessions *bool                         `json:"sticky_sessions,omitempty"`
 	AllowedCIDRs   []string                      `json:"allowed_cidrs,omitempty"`
+	Algorithm      *string                       `json:"algorithm,omitempty"`
+	SlowStart      *int                          `json:"slow_start_seconds,omitempty"`
 }
 
 type UpdateLoadBalancerRequest struct {
@@ -35,12 +37,15 @@ type UpdateLoadBalancerRequest struct {
 	HealthCheck    *LoadBalancerHealthCheckInput `json:"health_check,omitempty"`
 	StickySessions *bool                         `json:"sticky_sessions,omitempty"`
 	AllowedCIDRs   *[]string                     `json:"allowed_cidrs,omitempty"`
+	Algorithm      *string                       `json:"algorithm,omitempty"`
+	SlowStart      *int                          `json:"slow_start_seconds,omitempty"`
 }
 
 type LoadBalancerTarget struct {
 	VMUID    string `json:"vm_uid"`
 	VMName   string `json:"vm_name"`
 	VMStatus string `json:"vm_status"`
+	Weight   int    `json:"weight,omitempty"`
 }
 
 type LoadBalancerHealthCheck struct {
@@ -72,6 +77,8 @@ type LoadBalancer struct {
 	HealthCheck    LoadBalancerHealthCheck    `json:"health_check"`
 	StickySessions LoadBalancerStickySessions `json:"sticky_sessions"`
 	AllowedCIDRs   []string                   `json:"allowed_cidrs"`
+	Algorithm      string                     `json:"algorithm,omitempty"`
+	SlowStart      int                        `json:"slow_start_seconds"`
 	OperationID    string                     `json:"operation_id,omitempty"`
 	LastFailure    string                     `json:"last_failure,omitempty"`
 	CreatedAt      string                     `json:"created_at"`
@@ -89,6 +96,11 @@ type LoadBalancerOperationResult struct {
 
 type loadBalancerTargetsRequest struct {
 	VMUIDs []string `json:"vm_uids"`
+	Weight *int     `json:"weight,omitempty"`
+}
+
+type loadBalancerTargetUpdateRequest struct {
+	Weight int `json:"weight"`
 }
 
 func workspaceReadOptions(workspace string) requestOptions {
@@ -141,9 +153,16 @@ func (c *Client) DeleteLoadBalancer(ctx context.Context, workspace, uid, idempot
 	return data, err
 }
 
-func (c *Client) AddLoadBalancerTargets(ctx context.Context, workspace, uid string, vmUIDs []string, idempotency string) (LoadBalancerOperationResult, error) {
+func (c *Client) AddLoadBalancerTargets(ctx context.Context, workspace, uid string, vmUIDs []string, weight *int, idempotency string) (LoadBalancerOperationResult, error) {
 	var data LoadBalancerOperationResult
-	err := c.post(ctx, loadBalancerPath(uid, "targets"), loadBalancerTargetsRequest{VMUIDs: vmUIDs}, &data, workspaceRequestOptions(workspace, idempotency))
+	err := c.post(ctx, loadBalancerPath(uid, "targets"), loadBalancerTargetsRequest{VMUIDs: vmUIDs, Weight: weight}, &data, workspaceRequestOptions(workspace, idempotency))
+	return data, err
+}
+
+func (c *Client) UpdateLoadBalancerTarget(ctx context.Context, workspace, uid, vmUID string, weight int, idempotency string) (LoadBalancerOperationResult, error) {
+	var data LoadBalancerOperationResult
+	path := loadBalancerPath(uid, "targets") + "/" + url.PathEscape(vmUID)
+	err := c.patch(ctx, path, loadBalancerTargetUpdateRequest{Weight: weight}, &data, workspaceRequestOptions(workspace, idempotency))
 	return data, err
 }
 
