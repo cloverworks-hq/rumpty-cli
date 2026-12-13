@@ -86,7 +86,7 @@ Unknown keys and sections are errors. The file can be at most 64 KiB, with at mo
 
 `rumpty deploy` reads the file at the top of the folder it deploys. It stops before uploading anything if the file has a problem, then saves the fields the file sets on the deployment, sets each `[env]` variable as a plain (not secret) variable when its value differs, and deploys. A variable that is a secret on the deployment is left as it is. The CLI only adds and changes variables; it does not yet remove ones deleted from `[env]`. `rumpty deploy --dry-run` shows what would be applied.
 
-`build.method` and `build.dockerfile` are applied once the server supports them; until then `rumpty deploy` warns that they are ignored, and `rumpty config pull` leaves them out. Deploys from a git push apply the file once the server supports it.
+On a server too old to support `build.method` and `build.dockerfile`, `rumpty deploy` skips them and warns. `rumpty config pull` writes `method = "dockerfile"` for a Dockerfile build, plus `dockerfile` when the path is not `Dockerfile`; it leaves both out for the default `"auto"`. Deploys from a git push apply the file once the server supports it.
 
 `rumpty init` writes a starter file, `rumpty config validate` checks one offline, and `rumpty config pull` writes one from a deployment's current settings.
 

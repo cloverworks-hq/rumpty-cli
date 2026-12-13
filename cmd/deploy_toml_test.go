@@ -183,22 +183,51 @@ func TestDeployToml_buildMethodIsSkippedWhenTheServerDoesNotReportIt(t *testing.
 	assert.Contains(t, out, `"ignored": [`)
 }
 
-func TestDeployToml_dockerfileIsSentButMethodIsNotYetWhenTheServerReportsIt(t *testing.T) {
-	dir := appFolder(t, map[string]string{"index.js": "x", "rumpty.toml": "[build]\nmethod = \"dockerfile\"\ndockerfile = \"docker/Dockerfile\"\n"})
+func TestDeployToml_buildMethodIsSentWhenTheServerReportsIt(t *testing.T) {
+	tests := []struct {
+		name, file, applied string
+		want                *api.UpdateDeploymentRequest
+	}{
+		{
+			name:    "dockerfile",
+			file:    "[build]\nmethod = \"dockerfile\"\ndockerfile = \"docker/Dockerfile\"\n",
+			applied: "Applied rumpty.toml: build method, dockerfile",
+			want:    &api.UpdateDeploymentRequest{BuildMethod: ptr("dockerfile"), DockerfilePath: ptr("docker/Dockerfile")},
+		},
+		{
+			name:    "auto",
+			file:    "[build]\nmethod = \"auto\"\n",
+			applied: "Applied rumpty.toml: build method",
+			want:    &api.UpdateDeploymentRequest{BuildMethod: ptr("auto")},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := appFolder(t, map[string]string{"index.js": "x", "rumpty.toml": tc.file})
+			linkFolder(t, dir)
+			_, errOut, err := runDeployFolder(t, func(m *mocks.MockClientAPIMockRecorder) {
+				gomock.InOrder(
+					m.ListWorkspaces(gomock.Any()).Return(folderWorkspaces, nil),
+					m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
+					expectUpload(m, "dep-1"),
+					m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(api.Deployment{UID: "dep-1", BuildMethod: "railpack", DockerfilePath: ptr("Dockerfile")}, nil),
+					m.UpdateDeployment(gomock.Any(), "acme", "dep-1", tc.want).Return(folderApp, nil),
+					m.DeploySource(gomock.Any(), "acme", "dep-1", gomock.Any(), gomock.Any()).Return(api.DeploymentOperation{}, nil),
+				)
+			}, dir, "--detach")
+			require.NoError(t, err)
+			assert.NotContains(t, errOut, "Warning")
+			assert.Contains(t, errOut, tc.applied)
+		})
+	}
+}
+
+func TestDeployToml_dryRunListsTheBuildMethod(t *testing.T) {
+	dir := appFolder(t, map[string]string{"index.js": "x", "rumpty.toml": "[build]\nmethod = \"auto\"\n"})
 	linkFolder(t, dir)
-	_, errOut, err := runDeployFolder(t, func(m *mocks.MockClientAPIMockRecorder) {
-		gomock.InOrder(
-			m.ListWorkspaces(gomock.Any()).Return(folderWorkspaces, nil),
-			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
-			expectUpload(m, "dep-1"),
-			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(api.Deployment{UID: "dep-1", BuildMethod: "buildpack", DockerfilePath: ptr("")}, nil),
-			m.UpdateDeployment(gomock.Any(), "acme", "dep-1", &api.UpdateDeploymentRequest{DockerfilePath: ptr("docker/Dockerfile")}).Return(folderApp, nil),
-			m.DeploySource(gomock.Any(), "acme", "dep-1", gomock.Any(), gomock.Any()).Return(api.DeploymentOperation{}, nil),
-		)
-	}, dir, "--detach")
+	_, errOut, err := runDeployFolder(t, nil, dir, "--dry-run")
 	require.NoError(t, err)
-	assert.Contains(t, errOut, "Warning: this server version ignores build.method in rumpty.toml")
-	assert.Contains(t, errOut, "Applied rumpty.toml: dockerfile")
+	assert.Contains(t, errOut, "Would apply rumpty.toml: build method. Nothing was changed.")
 }
 
 func TestDeployToml_newDeploymentTakesThePortFromTheFileAndAppliesBeforeTheFirstBuild(t *testing.T) {
@@ -326,7 +355,7 @@ func TestInit_writesAValidFileAndRefusesToOverwrite(t *testing.T) {
 }
 
 var pulledApp = api.Deployment{
-	UID: "dep-1", Slug: "my-app", RootDirectory: "apps/api", BuildMethod: "buildpack", BuildCommand: "npm run build",
+	UID: "dep-1", Slug: "my-app", RootDirectory: "apps/api", BuildMethod: "railpack", DockerfilePath: ptr("Dockerfile"), BuildCommand: "npm run build",
 	StartCommand: "node \"dist/server.js\"", Port: 3000, HealthCheckPath: "/healthz",
 	MinReplicas: 1, MaxReplicas: 4, TargetRequestRate: 50, ScaleToZeroEnabled: true, ScaleToZeroIdleMinutes: 15,
 }
@@ -384,12 +413,41 @@ func TestConfigPull_stdoutWithPlainEnvOnly(t *testing.T) {
 	cfg, err := rumptytoml.Parse([]byte(out))
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"NODE_ENV": "production\n\"quoted\" \\ \t\u007f é"}, cfg.Env)
-	assert.Nil(t, cfg.Build.Method)
-	assert.Nil(t, cfg.Build.Dockerfile)
+	assert.Equal(t, rumptytoml.Build{Method: ptr("dockerfile"), Dockerfile: ptr("docker/Dockerfile"), Command: ptr("npm run build")}, cfg.Build)
 	assert.Nil(t, cfg.Health.Path)
 	data, err := os.ReadFile(filepath.Join(dir, "rumpty.toml"))
 	require.NoError(t, err)
 	assert.Equal(t, "keep", string(data))
+}
+
+func TestConfigPull_buildMethod(t *testing.T) {
+	tests := []struct {
+		name, method string
+		dockerfile   *string
+		want         rumptytoml.Build
+	}{
+		{name: "railpack is the default", method: "railpack", dockerfile: ptr("Dockerfile")},
+		{name: "default dockerfile path", method: "dockerfile", dockerfile: ptr("./Dockerfile"), want: rumptytoml.Build{Method: ptr("dockerfile")}},
+		{name: "custom dockerfile path", method: "dockerfile", dockerfile: ptr("./docker/Dockerfile.prod"), want: rumptytoml.Build{Method: ptr("dockerfile"), Dockerfile: ptr("docker/Dockerfile.prod")}},
+		{name: "older server without a dockerfile path", method: "dockerfile"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d := api.Deployment{UID: "dep-1", Slug: "my-app", BuildMethod: tc.method, DockerfilePath: tc.dockerfile}
+			out, errOut, err := runRoot(t, func(m *mocks.MockClientAPIMockRecorder) {
+				gomock.InOrder(
+					m.ListWorkspaces(gomock.Any()).Return(folderWorkspaces, nil),
+					m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{folderApp}, nil),
+					m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(d, nil),
+				)
+			}, "--token", "tok", "--ws", "acme", "config", "pull", "-", "--deployment", "my-app")
+			require.NoError(t, err)
+			assert.NotContains(t, errOut, "Warning")
+			cfg, err := rumptytoml.Parse([]byte(out))
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, cfg.Build)
+		})
+	}
 }
 
 func TestConfigPull_unlinkedFolderNeedsADeployment(t *testing.T) {
