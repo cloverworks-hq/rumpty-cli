@@ -18,4 +18,4 @@ curl -fsSL https://get.rumptycloud.com | sh
 
 ## Scope
 
-This policy covers the `rumpty` CLI, `install.sh` and the release artifacts in this repository. Report issues with the Rumpty Cloud service or console the same way; we route them to the right team.
+This policy covers the `rumpty` CLI, `install.sh`, `install.ps1` and the release artifacts in this repository. Report issues with the Rumpty Cloud service or console the same way; we route them to the right team.

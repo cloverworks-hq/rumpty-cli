@@ -12,6 +12,14 @@ curl -fsSL https://get.rumptycloud.com | sh
 
 The script installs the `rumpty` binary for your OS and architecture after checking its checksum, and its signature when [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed. See the [install docs](https://docs.rumptycloud.com/cli/introduction#install) to pick a version or folder, [turn off update notices](https://docs.rumptycloud.com/cli/introduction#updates), or [verify a release](https://docs.rumptycloud.com/cli/introduction#verify-a-release) by hand.
 
+On Windows, run this in PowerShell:
+
+```powershell
+irm https://github.com/cloverworks-hq/rumpty-cli/releases/latest/download/install.ps1 | iex
+```
+
+It installs `rumpty.exe` to `%LOCALAPPDATA%\Programs\rumpty` after checking its checksum (and signature, with cosign), and adds that folder to your user Path. Set `RUMPTY_INSTALL_DIR` or `RUMPTY_VERSION` first to pick another folder or version.
+
 ## Quick start
 
 Sign in through your browser, then pick the workspace later commands use:
