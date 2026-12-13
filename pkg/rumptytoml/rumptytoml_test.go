@@ -233,7 +233,7 @@ func TestParseSecretLookingEnv(t *testing.T) {
 				require.NoError(t, err)
 				return
 			}
-			want := " looks like a secret; set it with rumpty deploy env set --secret instead"
+			want := " looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret"
 			if tt.public {
 				want = " looks like a secret; a public name would expose it in browser code, and rumpty.toml is committed to the repo"
 			}
@@ -293,7 +293,7 @@ root = "/abs"
 		`rumpty.toml:3: scale.max_instances must be at least min_instances (3)`,
 		`rumpty.toml:6: run.port must be an integer, not a string; remove the quotes`,
 		`rumpty.toml:9: env.NODE_ENV must be a string, not an integer; quote the value`,
-		`rumpty.toml:10: API_KEY looks like a secret; set it with rumpty deploy env set --secret instead`,
+		`rumpty.toml:10: API_KEY looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret`,
 		`rumpty.toml:13: unknown key "methd" in [build]; did you mean "method"?`,
 		`rumpty.toml:15: unknown key "root" in [build]; move it above the first [section]`,
 	}, "\n"), err.Error())
@@ -322,7 +322,7 @@ func TestParseCapsErrorOutput(t *testing.T) {
 	assert.Equal(t, "rumpty.toml: and 11 more errors", list[50].Error())
 
 	_, err = rumptytoml.Parse([]byte("[env]\n" + strings.Repeat("A", 1000) + "_TOKEN = \"x\"\n"))
-	assert.EqualError(t, err, "rumpty.toml:2: "+strings.Repeat("A", 64)+"... looks like a secret; set it with rumpty deploy env set --secret instead")
+	assert.EqualError(t, err, "rumpty.toml:2: "+strings.Repeat("A", 64)+"... looks like a secret; set it with rumpty deploy env set instead, which stores new values as secret")
 }
 
 func TestParseHostileInputIsCheap(t *testing.T) {

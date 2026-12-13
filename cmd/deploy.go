@@ -27,6 +27,7 @@ func newDeployCmd(rt *app.Runtime) *cobra.Command {
 The first deploy asks for a name, workspace, plan and port (Enter keeps the default), creates the app and links the folder to it in .rumpty/project.json. Later deploys from the folder go to the same app without asking.
 Files matched by .rumptyignore are left out; without one, .gitignore files are used (gitignore syntax: wildcards, **, a leading / to anchor, a trailing / for folders, ! to re-include). .git, node_modules and .rumpty are always left out.
 Files that look like secrets (.env, *.pem, *.key, SSH keys, .aws/credentials, an .npmrc with a token) stop the deploy unless you leave them out or pass --include-secrets.
+A rumpty.toml at the top of the folder is checked before anything is uploaded; its settings and plain environment variables are saved on the deployment before it builds. A new deployment takes its port from the file instead of asking.
 A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 		Example: `  rumpty deploy
   rumpty deploy ./api --name api --plan deploy-tiny --port 3000
@@ -52,7 +53,7 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 	f.StringVar(&opts.Deployment, "deployment", "", "Deploy to this existing deployment (name, slug or uid) instead of the linked one")
 	f.StringVar(&opts.Message, "message", "", "Note saved with the run, shown by rumpty deploy runs")
 	f.BoolVarP(&opts.Yes, "yes", "y", false, "Accept the defaults instead of asking")
-	f.BoolVar(&opts.DryRun, "dry-run", false, "List the files that would be uploaded and their total size, without uploading")
+	f.BoolVar(&opts.DryRun, "dry-run", false, "List the files that would be uploaded and what rumpty.toml would change, without uploading or changing anything")
 	f.BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
 	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of streaming the build")
 	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Upload files that look like secrets")
