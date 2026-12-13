@@ -40,6 +40,37 @@ func TestStatusBadge_plainWhenNotATerminal(t *testing.T) {
 	assert.Equal(t, "Done", Success(&bytes.Buffer{}, "Done"))
 }
 
+func TestStatusBadge_symbols(t *testing.T) {
+	t.Parallel()
+	for status, want := range map[string]string{
+		"running":   "● running",
+		"available": "● available",
+		"in-use":    "● in-use",
+		"verified":  "● verified",
+		"ISSUED":    "● ISSUED",
+		"stopped":   "○ stopped",
+		"failed":    "✗ failed",
+		"creating":  "◐ creating",
+	} {
+		assert.Contains(t, statusBadge(status), want, status)
+	}
+}
+
+func TestStatusTones_eachStatusOnceAndLowercase(t *testing.T) {
+	t.Parallel()
+	seen := map[string]int{}
+	for _, names := range statusesByTone {
+		for _, name := range names {
+			seen[name]++
+			assert.Equal(t, strings.ToLower(name), name, name)
+		}
+	}
+	for name, n := range seen {
+		assert.Equal(t, 1, n, name)
+	}
+	assert.Len(t, statusTones, len(seen))
+}
+
 func TestParseOutputFormat(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]OutputFormat{"": OutputTable, "table": OutputTable, "JSON": OutputJSON} {
