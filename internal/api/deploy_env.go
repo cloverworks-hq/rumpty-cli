@@ -29,6 +29,7 @@ type DeploymentOperation struct {
 	OperationID string         `json:"operation_id"`
 	Status      string         `json:"status"`
 	Run         *DeploymentRun `json:"run,omitempty"`
+	Deployment  *Deployment    `json:"deployment,omitempty"`
 }
 
 func deploymentPath(uid string, rest ...string) string {

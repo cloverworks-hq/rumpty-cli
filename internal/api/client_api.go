@@ -1,6 +1,9 @@
 package api
 
-import "context"
+import (
+	"context"
+	"io"
+)
 
 // ClientAPI is the HTTP API surface used by commands. *Client implements it.
 //
@@ -62,6 +65,12 @@ type ClientAPI interface {
 	Redeploy(ctx context.Context, workspace, deploymentUID, idempotency string) (DeploymentOperation, error)
 	RestartDeployment(ctx context.Context, workspace, deploymentUID, idempotency string) (DeploymentOperation, error)
 	RollbackDeployment(ctx context.Context, workspace, deploymentUID, runUID, idempotency string) (DeploymentOperation, error)
+	ListDeploymentPlans(ctx context.Context) ([]DeploymentPlan, error)
+	CreateDeploymentSource(ctx context.Context, workspace string, req *CreateDeploymentSourceRequest) (DeploymentSourceRegistration, error)
+	UploadDeploymentSource(ctx context.Context, upload *SourceUpload, body io.Reader, size int64) error
+	CompleteDeploymentSource(ctx context.Context, workspace, sourceUID string) (DeploymentSource, error)
+	CreateDeployment(ctx context.Context, workspace string, req *CreateDeploymentRequest, idempotency string) (DeploymentOperation, error)
+	DeploySource(ctx context.Context, workspace, deploymentUID string, req DeploySourceRequest, idempotency string) (DeploymentOperation, error)
 	ListAssetBuckets(ctx context.Context, workspace string) ([]AssetBucket, error)
 	CreateAssetBucket(ctx context.Context, workspace string, req CreateAssetBucketRequest, idempotency string) (AssetBucketOperationResult, error)
 	DeleteAssetBucket(ctx context.Context, workspace, bucketUID string) error
