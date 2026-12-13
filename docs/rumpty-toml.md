@@ -1,5 +1,7 @@
 # rumpty.toml
 
+The settings reference now lives on the docs site: [Settings in rumpty.toml](https://docs.rumptycloud.com/deployments/rumpty-toml).
+
 `rumpty.toml` is an optional file at the top of your repository that keeps your app's deploy settings next to its code. Every field is optional: leave a field out to keep the value set in the console.
 
 ```toml
@@ -61,8 +63,8 @@ This file only checks the shape of each value. The server may still refuse value
 
 - **The file wins while a field is present.** A field set in `rumpty.toml` is locked in the console and updated from the file on each deploy.
 - **Removing a field unlocks it and keeps its last value.** It doesn't reset to a default; change it in the console from then on.
-- **Env vars from the file are managed by the file.** Deleting one from `[env]` removes it from the app on the next deploy.
-- **Env vars set in the console are untouched.** The file only adds, changes and removes the variables it manages.
+- **Env vars from the file are managed by the file.** The CLI does not yet remove ones deleted from `[env]`; see [Applying the file](#applying-the-file).
+- **Env vars set in the console are untouched.** The file only adds and changes the variables it manages.
 
 ## Not in rumpty.toml
 
