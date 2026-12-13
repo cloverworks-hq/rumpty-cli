@@ -150,6 +150,34 @@ func TestDeployDiff_settingsSection(t *testing.T) {
 	assert.NotContains(t, out, "No changes")
 }
 
+func TestDeployDiff_buildMethod(t *testing.T) {
+	tests := []struct {
+		name, file, method, want string
+		dockerfile               *string
+	}{
+		{name: "railpack matches auto", method: "railpack", dockerfile: ptr("Dockerfile"), want: "No changes"},
+		{name: "dockerfile differs from auto", method: "dockerfile", dockerfile: ptr("Dockerfile"), want: "rumpty.toml would change:\n  build method: \"dockerfile\" → \"auto\"\n"},
+		{name: "older server is not compared", method: "dockerfile", want: "No changes"},
+		{name: "dockerfile path is compared clean", file: "[build]\nmethod = \"dockerfile\"\ndockerfile = \"docker/Dockerfile\"\n", method: "dockerfile", dockerfile: ptr("./docker/Dockerfile"), want: "No changes"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.file == "" {
+				tc.file = "[build]\nmethod = \"auto\"\n"
+			}
+			files := map[string]string{"index.js": "x\n", "rumpty.toml": tc.file}
+			download, data := liveArchive(t, files)
+			dir := appFolder(t, files)
+			linkFolder(t, dir)
+			app := folderApp
+			app.BuildMethod, app.DockerfilePath = tc.method, tc.dockerfile
+			out, _, err := runDeployFolder(t, func(m *mocks.MockClientAPIMockRecorder) { expectLiveSource(m, &app, download, data) }, "diff", dir)
+			require.NoError(t, err)
+			assert.Contains(t, out, tc.want)
+		})
+	}
+}
+
 func TestDeployDiff_badChecksumIsAnError(t *testing.T) {
 	download, data := liveArchive(t, map[string]string{"index.js": "x\n"})
 	download.SHA256 = "00"

@@ -58,18 +58,18 @@ func (mr *MockClientAPIMockRecorder) AddFirewallRule(ctx, workspace, policyUID, 
 }
 
 // AddLoadBalancerTargets mocks base method.
-func (m *MockClientAPI) AddLoadBalancerTargets(ctx context.Context, workspace, uid string, vmUIDs []string, idempotency string) (api.LoadBalancerOperationResult, error) {
+func (m *MockClientAPI) AddLoadBalancerTargets(ctx context.Context, workspace, uid string, vmUIDs []string, weight *int, idempotency string) (api.LoadBalancerOperationResult, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "AddLoadBalancerTargets", ctx, workspace, uid, vmUIDs, idempotency)
+	ret := m.ctrl.Call(m, "AddLoadBalancerTargets", ctx, workspace, uid, vmUIDs, weight, idempotency)
 	ret0, _ := ret[0].(api.LoadBalancerOperationResult)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // AddLoadBalancerTargets indicates an expected call of AddLoadBalancerTargets.
-func (mr *MockClientAPIMockRecorder) AddLoadBalancerTargets(ctx, workspace, uid, vmUIDs, idempotency any) *gomock.Call {
+func (mr *MockClientAPIMockRecorder) AddLoadBalancerTargets(ctx, workspace, uid, vmUIDs, weight, idempotency any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddLoadBalancerTargets", reflect.TypeOf((*MockClientAPI)(nil).AddLoadBalancerTargets), ctx, workspace, uid, vmUIDs, idempotency)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddLoadBalancerTargets", reflect.TypeOf((*MockClientAPI)(nil).AddLoadBalancerTargets), ctx, workspace, uid, vmUIDs, weight, idempotency)
 }
 
 // AddSSHKey mocks base method.
@@ -1903,6 +1903,21 @@ func (m *MockClientAPI) UpdateLoadBalancer(ctx context.Context, workspace, uid s
 func (mr *MockClientAPIMockRecorder) UpdateLoadBalancer(ctx, workspace, uid, req, idempotency any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLoadBalancer", reflect.TypeOf((*MockClientAPI)(nil).UpdateLoadBalancer), ctx, workspace, uid, req, idempotency)
+}
+
+// UpdateLoadBalancerTarget mocks base method.
+func (m *MockClientAPI) UpdateLoadBalancerTarget(ctx context.Context, workspace, uid, vmUID string, weight int, idempotency string) (api.LoadBalancerOperationResult, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateLoadBalancerTarget", ctx, workspace, uid, vmUID, weight, idempotency)
+	ret0, _ := ret[0].(api.LoadBalancerOperationResult)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateLoadBalancerTarget indicates an expected call of UpdateLoadBalancerTarget.
+func (mr *MockClientAPIMockRecorder) UpdateLoadBalancerTarget(ctx, workspace, uid, vmUID, weight, idempotency any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLoadBalancerTarget", reflect.TypeOf((*MockClientAPI)(nil).UpdateLoadBalancerTarget), ctx, workspace, uid, vmUID, weight, idempotency)
 }
 
 // UpdateWorkspaceMemberRole mocks base method.
