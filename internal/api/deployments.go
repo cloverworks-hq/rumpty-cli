@@ -2,12 +2,9 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
 	"strconv"
 )
-
-const BuildMethodField = ""
 
 // Deployment is one RumptyCloud deployment as the API returns it.
 type Deployment struct {
@@ -98,7 +95,7 @@ func (c *Client) GetDeployment(ctx context.Context, workspace, uid string) (Depl
 
 type UpdateDeploymentRequest struct {
 	RootDirectory          *string `json:"root_directory,omitempty"`
-	BuildMethod            *string `json:"-"`
+	BuildMethod            *string `json:"build_method,omitempty"`
 	DockerfilePath         *string `json:"dockerfile_path,omitempty"`
 	BuildCommand           *string `json:"build_command,omitempty"`
 	StartCommand           *string `json:"start_command,omitempty"`
@@ -109,20 +106,6 @@ type UpdateDeploymentRequest struct {
 	TargetRequestRate      *int    `json:"target_request_rate,omitempty"`
 	ScaleToZeroEnabled     *bool   `json:"scale_to_zero_enabled,omitempty"`
 	ScaleToZeroIdleMinutes *int    `json:"scale_to_zero_idle_minutes,omitempty"`
-}
-
-func (r *UpdateDeploymentRequest) MarshalJSON() ([]byte, error) {
-	type fields UpdateDeploymentRequest
-	data, err := json.Marshal((*fields)(r))
-	if err != nil || r.BuildMethod == nil || BuildMethodField == "" {
-		return data, err
-	}
-	var body map[string]any
-	if err := json.Unmarshal(data, &body); err != nil {
-		return nil, err
-	}
-	body[BuildMethodField] = *r.BuildMethod
-	return json.Marshal(body)
 }
 
 func (c *Client) UpdateDeployment(ctx context.Context, workspace, uid string, req *UpdateDeploymentRequest) (Deployment, error) {
