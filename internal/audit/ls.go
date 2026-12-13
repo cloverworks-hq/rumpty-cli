@@ -4,7 +4,7 @@ package audit
 import (
 	"context"
 	"fmt"
-	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +17,8 @@ import (
 // MaxLimit is the most entries the API returns in one request.
 const MaxLimit = 200
 
+const DefaultLimit = 20
+
 // Options filters the entries Ls shows.
 type Options struct {
 	Action       string
@@ -25,6 +27,7 @@ type Options struct {
 	From  string
 	To    string
 	Limit int
+	Page  int
 	// Trail shows every member's entries in the current workspace instead of
 	// only your own.
 	Trail bool
@@ -55,6 +58,9 @@ func Ls(ctx context.Context, rt *app.Runtime, opts *Options, format term.OutputF
 	if opts.Limit < 1 || opts.Limit > MaxLimit {
 		return config.NewUsageError("--limit must be between 1 and %d", MaxLimit)
 	}
+	if opts.Page < 1 {
+		return config.NewUsageError("--page must be 1 or more")
+	}
 	from, err := ParseTime("--from", opts.From, false)
 	if err != nil {
 		return config.NewUsageError("%v", err)
@@ -72,6 +78,7 @@ func Ls(ctx context.Context, rt *app.Runtime, opts *Options, format term.OutputF
 		ResourceType: strings.TrimSpace(opts.ResourceType),
 		From:         from,
 		To:           to,
+		Page:         opts.Page,
 		PageSize:     opts.Limit,
 	}
 	if opts.Trail {
@@ -79,7 +86,7 @@ func Ls(ctx context.Context, rt *app.Runtime, opts *Options, format term.OutputF
 	}
 
 	spin := term.StartLoading(rt.ErrOut(), "Loading audit log")
-	entries, err := rt.API().ListAuditLogs(ctx, query)
+	entries, page, err := rt.API().ListAuditLogs(ctx, query)
 	spin.Stop()
 	if err != nil {
 		return err
@@ -90,55 +97,70 @@ func Ls(ctx context.Context, rt *app.Runtime, opts *Options, format term.OutputF
 		return term.WriteJSON(w, entries)
 	}
 	if len(entries) == 0 {
-		fmt.Fprintln(w, term.Muted(w, "No audit log entries found."))
+		msg := "No audit log entries found."
+		if page != nil && page.Total > 0 {
+			msg = fmt.Sprintf("No audit log entries on page %d; there are %d in all.", page.Page, page.Total)
+		}
+		fmt.Fprintln(w, term.Muted(w, msg))
 		return nil
 	}
 
-	table := term.NewTable(w, "TIME", "ACTOR", "ACTION", "RESOURCE", "STATUS", "IP")
+	zone := headerZone(entries)
+	table := term.NewTable(w, "TIME ("+zone+")", "ACTOR", "ACTION", "RESOURCE", "STATUS", "VIA", "DETAILS", "UID")
 	for i := range entries {
 		e := &entries[i]
-		table.Row(formatTime(e.CreatedAt), e.Actor, e.Action, resourceText(e), statusText(w, e), e.IPAddress)
+		table.Row(rowTime(e.CreatedAt, zone), e.Actor, actionText(e.Action),
+			truncate(resourceText(e), maxResourceWidth), statusText(w, e), Via(e),
+			truncate(Details(e), maxDetailsWidth), e.UID)
 	}
 	if err := table.Render(); err != nil {
 		return err
 	}
+	if page != nil {
+		first := (page.Page-1)*page.PageSize + 1
+		last := min(first+len(entries)-1, page.Total)
+		if first <= last && (first > 1 || last < page.Total) {
+			errOut := rt.ErrOut()
+			line := fmt.Sprintf("Showing %d\u2013%d of %d.", first, last, page.Total)
+			if last < page.Total {
+				line += " Next: " + nextCommand(opts, rt.Config.Workspace, page.Page+1, page.PageSize)
+			}
+			fmt.Fprintf(errOut, "\n%s\n", term.Muted(errOut, line))
+			return nil
+		}
+	}
 	summary := []string{term.Plural(len(entries), "entry", "entries")}
-	if len(entries) == opts.Limit {
+	if page == nil && len(entries) == opts.Limit {
 		summary = append(summary, "newest first; use --limit to see more")
 	}
 	term.Summary(w, summary...)
 	return nil
 }
 
-func formatTime(value string) string {
-	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value))
-	if err != nil {
-		return value
+func nextCommand(opts *Options, workspace string, page, pageSize int) string {
+	args := []string{"rumpty", "audit", "ls", "--page", strconv.Itoa(page)}
+	add := func(flag, value string) {
+		if value = strings.TrimSpace(value); value != "" {
+			args = append(args, flag, shellArg(value))
+		}
 	}
-	return t.Local().Format("2006-01-02 15:04")
+	add("--action", opts.Action)
+	add("--resource-type", opts.ResourceType)
+	add("--from", opts.From)
+	add("--to", opts.To)
+	if pageSize != DefaultLimit {
+		args = append(args, "--limit", strconv.Itoa(pageSize))
+	}
+	if opts.Trail {
+		args = append(args, "--trail")
+		add("--ws", workspace)
+	}
+	return strings.Join(args, " ")
 }
 
-// resourceText names what an action touched, such as "vm web-1". The API
-// sends an em dash when there is no resource.
-func resourceText(e *api.AuditLogEntry) string {
-	name := strings.TrimSpace(e.ResourceName)
-	if name == "\u2014" {
-		name = ""
+func shellArg(s string) string {
+	if !strings.ContainsAny(s, " \t\n'\"$`\\|&;<>()*?![]{}~#") {
+		return s
 	}
-	switch {
-	case e.ResourceType != "" && name != "":
-		return e.ResourceType + " " + name
-	case e.ResourceType != "":
-		return e.ResourceType
-	case name != "":
-		return name
-	}
-	return "-"
-}
-
-func statusText(w io.Writer, e *api.AuditLogEntry) string {
-	if e.Status == "successful" {
-		return term.StatusBadge(w, "succeeded")
-	}
-	return term.StatusBadge(w, e.Status)
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
