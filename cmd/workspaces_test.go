@@ -13,6 +13,7 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/api/mocks"
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
 	"github.com/cloverworks-hq/rumpty-cli/internal/config"
+	"github.com/cloverworks-hq/rumpty-cli/internal/credentials"
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
@@ -130,5 +131,60 @@ func newWSTestRuntime(t *testing.T, mock *mocks.MockClientAPI) *app.Runtime {
 		Config:    &config.Config{Token: "tok"},
 		Streams:   term.Streams{Out: &bytes.Buffer{}, ErrOut: io.Discard},
 		APIClient: mock,
+	}
+}
+
+func TestWSUse_args(t *testing.T) {
+	_, err := runCLI(t, "ws", "use")
+	require.ErrorContains(t, err, "missing workspace slug")
+
+	_, err = runCLI(t, "ws", "use", "--clear", "acme")
+	require.ErrorContains(t, err, "unknown command")
+
+	_, err = runCLI(t, "ws", "use", "acme")
+	require.ErrorContains(t, err, "missing rumpty login")
+
+	out, err := runCLI(t, "workspace", "use", "--clear")
+	require.NoError(t, err)
+	assert.Contains(t, out, "Default workspace cleared.")
+}
+
+func TestHintSavedWorkspace(t *testing.T) {
+	notFound := &api.Error{StatusCode: 404, Message: "workspace not found or access denied"}
+	tests := []struct {
+		name     string
+		source   string
+		err      error
+		wantHint bool
+	}{
+		{name: "saved default", source: config.WorkspaceFromSaved, err: notFound, wantHint: true},
+		{name: "flag", source: config.WorkspaceFromFlag, err: notFound},
+		{name: "unrelated 404", source: config.WorkspaceFromSaved, err: &api.Error{StatusCode: 404, Message: "vm not found"}},
+		{name: "server error", source: config.WorkspaceFromSaved, err: &api.Error{StatusCode: 500, Message: "workspace exploded"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			isolateCreds(t)
+			t.Setenv(credentials.EnvNoKeychain, "1")
+			require.NoError(t, credentials.Save(credentials.File{Token: "tok", Username: "ada"}))
+			cfg := &config.Config{}
+			switch tt.source {
+			case config.WorkspaceFromFlag:
+				cfg.Workspace = "acme"
+			case config.WorkspaceFromSaved:
+				login := &config.Config{}
+				login.Resolve()
+				require.NoError(t, login.SaveDefaultWorkspace("acme"))
+			}
+			cfg.Resolve()
+			require.Equal(t, tt.source, cfg.WorkspaceSource())
+
+			_, hint := api.UserMessage(hintSavedWorkspace(cfg, tt.err))
+			if tt.wantHint {
+				assert.Equal(t, "acme is your default workspace; pick another with rumpty workspaces use <slug>", hint)
+			} else {
+				assert.Empty(t, hint)
+			}
+		})
 	}
 }

@@ -193,3 +193,18 @@ func TestLogoutAll_notLoggedIn(t *testing.T) {
 	rt, _ := testRuntime(t, nil, &config.Config{})
 	require.ErrorContains(t, auth.LogoutAll(context.Background(), rt), "not logged in")
 }
+
+func TestLogout_clearsDefaultWorkspace(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv(credentials.EnvNoKeychain, "1")
+	require.NoError(t, credentials.Save(credentials.File{APIURL: "https://api.example", Token: "tok", Username: "ada"}))
+	require.NoError(t, credentials.SaveWorkspace(credentials.DefaultWorkspace{APIURL: "https://api.example", Username: "ada", Workspace: "acme"}))
+
+	ctrl := gomock.NewController(t)
+	mock := mocks.NewMockClientAPI(ctrl)
+	mock.EXPECT().Logout(gomock.Any()).Return(nil)
+
+	rt, _ := testRuntime(t, mock, &config.Config{APIURL: "https://api.example"})
+	require.NoError(t, auth.Logout(context.Background(), rt))
+	assert.Equal(t, credentials.DefaultWorkspace{}, credentials.LoadWorkspace())
+}

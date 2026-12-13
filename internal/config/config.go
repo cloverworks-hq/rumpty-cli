@@ -21,6 +21,12 @@ var (
 	DefaultAPIURL = "https://api.rumptycloud.com"
 )
 
+const (
+	WorkspaceFromFlag  = "flag"
+	WorkspaceFromEnv   = "env"
+	WorkspaceFromSaved = "saved"
+)
+
 type Config struct {
 	APIURL    string
 	Token     string
@@ -28,8 +34,12 @@ type Config struct {
 	LogLevel  string
 	Verbose   bool
 
-	savedLoginURL string
-	keychainErr   error
+	savedLoginURL     string
+	savedUsername     string
+	tokenFromLogin    bool
+	keychainErr       error
+	workspaceSource   string
+	resolvedWorkspace string
 }
 
 // LogLevelValue returns the effective log level from --verbose, --log-level, or $RUMPTY_LOG_LEVEL.
@@ -59,6 +69,7 @@ func (c *Config) Resolve() {
 		// A saved login only authenticates against the API it was created for.
 		if saved := SavedAPIURL(creds); SameAPIURL(c.APIURL, saved) {
 			c.Token = creds.Token
+			c.tokenFromLogin = true
 		} else {
 			c.savedLoginURL = saved
 		}
@@ -66,9 +77,51 @@ func (c *Config) Resolve() {
 	if errors.Is(loadErr, credentials.ErrKeychainRead) && SameAPIURL(c.APIURL, SavedAPIURL(creds)) {
 		c.keychainErr = loadErr
 	}
-	if strings.TrimSpace(c.Workspace) == "" {
-		c.Workspace = strings.TrimSpace(os.Getenv(EnvWorkspace))
+	c.savedUsername = creds.Username
+	c.resolveWorkspace()
+}
+
+func (c *Config) resolveWorkspace() {
+	if c.workspaceSource == WorkspaceFromFlag {
+		return
 	}
+	if c.workspaceSource != "" && c.Workspace == c.resolvedWorkspace {
+		c.Workspace = ""
+	}
+	c.workspaceSource = ""
+	if c.Workspace = strings.TrimSpace(c.Workspace); c.Workspace != "" {
+		c.workspaceSource = WorkspaceFromFlag
+		return
+	}
+	if c.Workspace = strings.TrimSpace(os.Getenv(EnvWorkspace)); c.Workspace != "" {
+		c.workspaceSource = WorkspaceFromEnv
+		c.resolvedWorkspace = c.Workspace
+		return
+	}
+	if !c.tokenFromLogin {
+		return
+	}
+	saved := credentials.LoadWorkspace()
+	if saved.Workspace != "" && SameAPIURL(c.APIURL, saved.APIURL) && saved.Username == c.savedUsername {
+		c.Workspace = saved.Workspace
+		c.workspaceSource = WorkspaceFromSaved
+		c.resolvedWorkspace = c.Workspace
+	}
+}
+
+func (c *Config) WorkspaceSource() string {
+	return c.workspaceSource
+}
+
+func (c *Config) SaveDefaultWorkspace(slug string) error {
+	if !c.tokenFromLogin {
+		return NewUsageError("a default workspace needs rumpty login; with an API key, set $%s instead", EnvWorkspace)
+	}
+	return credentials.SaveWorkspace(credentials.DefaultWorkspace{
+		APIURL:    c.APIURL,
+		Username:  c.savedUsername,
+		Workspace: slug,
+	})
 }
 
 // SavedAPIURL returns the API URL a saved login belongs to.
@@ -129,7 +182,7 @@ func (c *Config) ValidateForSSH() error {
 		missing = append(missing, c.missingToken())
 	}
 	if strings.TrimSpace(c.Workspace) == "" {
-		missing = append(missing, "$"+EnvWorkspace+", --ws, or --workspace")
+		missing = append(missing, "$"+EnvWorkspace+", --ws, or rumpty workspaces use <slug>")
 	}
 	if len(missing) == 0 {
 		return nil

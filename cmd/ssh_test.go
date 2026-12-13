@@ -32,8 +32,8 @@ func TestSSH_requiresLoginAndWorkspace(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"nothing set", []string{"ssh", "my-vm"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or --workspace"},
-		{"token but no workspace", []string{"ssh", "--token", "tok", "my-vm"}, "missing $RUMPTY_WORKSPACE, --ws, or --workspace"},
+		{"nothing set", []string{"ssh", "my-vm"}, "missing rumpty login or $RUMPTY_API_KEY, $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
+		{"token but no workspace", []string{"ssh", "--token", "tok", "my-vm"}, "missing $RUMPTY_WORKSPACE, --ws, or rumpty workspaces use <slug>"},
 		{"workspace but no token", []string{"ssh", "--ws", "acme", "my-vm"}, "missing rumpty login or $RUMPTY_API_KEY"},
 		{"workspace alias but no token", []string{"ssh", "--workspace", "acme", "my-vm"}, "missing rumpty login or $RUMPTY_API_KEY"},
 	}
