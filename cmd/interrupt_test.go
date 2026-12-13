@@ -140,3 +140,19 @@ func TestLBDelete_ctrlCAtPromptAborts(t *testing.T) {
 	assert.Contains(t, stderr.String(), "Delete load balancer web")
 	assert.NotContains(t, stderr.String(), "Stopped waiting")
 }
+
+func TestDeployDelete_ctrlCWhileWaiting(t *testing.T) {
+	out, _, err := runDeploy(t, func(m *mocks.MockClientAPIMockRecorder) {
+		gomock.InOrder(
+			m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{{UID: "dep-1", Slug: "my-app"}}, nil),
+			m.DeleteDeployment(gomock.Any(), "acme", "dep-1", gomock.Any()).Return(api.DeploymentOperation{OperationID: "op-1", Status: "queued"}, nil),
+			m.GetOperation(gomock.Any(), "acme", "op-1").DoAndReturn(func(context.Context, string, string) (api.Operation, error) {
+				assert.NoError(t, sendCtrlC())
+				return api.Operation{Status: "running"}, nil
+			}).MinTimes(1),
+		)
+	}, "rm", "my-app", "--yes")
+
+	requireInterrupted(t, err, "Stopped waiting. Deployment my-app is still being deleted.\nCheck with: rumpty ops get op-1 --ws acme\n")
+	assert.Empty(t, out)
+}

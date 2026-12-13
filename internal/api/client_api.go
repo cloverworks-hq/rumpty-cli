@@ -50,6 +50,7 @@ type ClientAPI interface {
 	ListOperations(ctx context.Context, workspace string) ([]Operation, error)
 	ListDeployments(ctx context.Context, workspace string) ([]Deployment, error)
 	GetDeployment(ctx context.Context, workspace, uid string) (Deployment, error)
+	DeleteDeployment(ctx context.Context, workspace, uid, idempotency string) (DeploymentOperation, error)
 	ListDeploymentRuns(ctx context.Context, workspace, deploymentUID string) ([]DeploymentRun, error)
 	ListRecentDeploymentRuns(ctx context.Context, workspace, deploymentUID string, limit int) ([]DeploymentRun, error)
 	GetDeploymentActivity(ctx context.Context, workspace, deploymentUID string, days int) ([]DeploymentActivityDay, error)
