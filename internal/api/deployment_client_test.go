@@ -207,15 +207,18 @@ func TestClient_UpdateDeployment_rejected(t *testing.T) {
 	assert.Equal(t, "max_replicas is above your plan's limit of 1", apiErr.Message)
 }
 
-func TestUpdateDeploymentRequest_buildMethodIsNotSentWithoutAServerField(t *testing.T) {
+func TestClient_UpdateDeployment_sendsBuildMethod(t *testing.T) {
 	t.Parallel()
 
-	method := "dockerfile"
-	data, err := json.Marshal(&api.UpdateDeploymentRequest{BuildMethod: &method})
+	var body map[string]any
+	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		writeJSON(t, w, http.StatusOK, apiEnvelope(true, "ok", "", json.RawMessage(`{"uid":"dep-1","build_method":"dockerfile","dockerfile_path":"docker/Dockerfile"}`)))
+	}))
+
+	method, file := "dockerfile", "docker/Dockerfile"
+	got, err := api.NewClient(srv.URL, "tok").UpdateDeployment(context.Background(), "acme", "dep-1", &api.UpdateDeploymentRequest{BuildMethod: &method, DockerfilePath: &file})
 	require.NoError(t, err)
-	if api.BuildMethodField == "" {
-		assert.JSONEq(t, `{}`, string(data))
-	} else {
-		assert.JSONEq(t, `{"`+api.BuildMethodField+`":"dockerfile"}`, string(data))
-	}
+	assert.Equal(t, map[string]any{"build_method": "dockerfile", "dockerfile_path": "docker/Dockerfile"}, body)
+	assert.Equal(t, "dockerfile", got.BuildMethod)
 }
