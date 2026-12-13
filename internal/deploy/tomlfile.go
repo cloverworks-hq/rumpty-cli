@@ -25,6 +25,7 @@ const (
 	tomlDocsURL       = "https://docs.rumptycloud.com/deployments/rumpty-toml"
 	defaultTargetRate = 100
 	defaultHealthPath = "/"
+	defaultDockerfile = "Dockerfile"
 )
 
 var errNotLinked = config.NewUsageError("this folder is not linked to a deployment; pass --deployment <name>")
@@ -310,6 +311,9 @@ func renderToml(w io.Writer, d *api.Deployment, env map[string]string) ([]byte, 
 	if root := cleanRoot(d.RootDirectory); root != "" {
 		t.add("", "root = "+tomlString(root))
 	}
+	if build := buildLines(d); len(build) > 0 {
+		t.add("build", build...)
+	}
 	if c := strings.TrimSpace(d.BuildCommand); c != "" {
 		t.add("build", "command = "+tomlString(c))
 	}
@@ -337,6 +341,24 @@ func renderToml(w io.Writer, d *api.Deployment, env map[string]string) ([]byte, 
 
 func cleanRoot(root string) string {
 	return strings.Trim(path.Clean("/"+strings.TrimSpace(root)), "/")
+}
+
+func buildLines(d *api.Deployment) []string {
+	if d.DockerfilePath == nil || tomlBuildMethod(d.BuildMethod) != rumptytoml.MethodDockerfile {
+		return nil
+	}
+	lines := []string{"method = " + tomlString(rumptytoml.MethodDockerfile)}
+	if p := cleanDockerfile(*d.DockerfilePath); p != "" && p != defaultDockerfile {
+		lines = append(lines, "dockerfile = "+tomlString(p))
+	}
+	return lines
+}
+
+func cleanDockerfile(p string) string {
+	if p = strings.TrimSpace(p); p == "" {
+		return ""
+	}
+	return path.Clean(p)
 }
 
 func scaleLines(d *api.Deployment) []string {
