@@ -42,6 +42,7 @@ checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
   extra_files:
     - glob: ./install.sh
+    - glob: ./install.ps1
 
 sboms:
   - artifacts: archive
@@ -67,3 +68,4 @@ release:
   prerelease: auto
   extra_files:
     - glob: ./install.sh
+    - glob: ./install.ps1
