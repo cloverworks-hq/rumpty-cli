@@ -48,6 +48,8 @@ func Create(ctx context.Context, rt *app.Runtime, name string, s *Settings) erro
 		VMUIDs:         vmUIDs(vms),
 		HealthCheck:    s.healthCheck(),
 		StickySessions: s.Sticky,
+		Algorithm:      s.Algorithm,
+		SlowStart:      s.SlowStart,
 	}
 	if s.Protocol != nil {
 		req.TargetProtocol = *s.Protocol
@@ -106,6 +108,8 @@ func Update(ctx context.Context, rt *app.Runtime, ref string, s *Settings) error
 		HealthCheck:    s.healthCheck(),
 		StickySessions: s.Sticky,
 		AllowedCIDRs:   s.allowedCIDRs(),
+		Algorithm:      s.Algorithm,
+		SlowStart:      s.SlowStart,
 	}
 	if s.VMs != nil {
 		vms, err := resolveVMs(ctx, rt, s.VMs)
@@ -173,9 +177,14 @@ func Delete(ctx context.Context, rt *app.Runtime, ref string, yes bool) error {
 	return nil
 }
 
-func AddTargets(ctx context.Context, rt *app.Runtime, ref string, vmRefs []string) error {
+func AddTargets(ctx context.Context, rt *app.Runtime, ref string, vmRefs []string, weight *int) error {
 	if len(vmRefs) == 0 {
 		return fmt.Errorf("at least one VM is required")
+	}
+	if weight != nil {
+		if err := ValidateWeight(*weight); err != nil {
+			return err
+		}
 	}
 
 	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
@@ -192,7 +201,7 @@ func AddTargets(ctx context.Context, rt *app.Runtime, ref string, vmRefs []strin
 	names := strings.Join(vmSlugs(vms), ", ")
 	spin.Update(fmt.Sprintf("Adding %s to %s", names, lbName(&target)))
 	workspace := strings.TrimSpace(rt.Config.Workspace)
-	result, err := rt.API().AddLoadBalancerTargets(ctx, workspace, target.UID, vmUIDs(vms), api.NewIdempotencyKey())
+	result, err := rt.API().AddLoadBalancerTargets(ctx, workspace, target.UID, vmUIDs(vms), weight, api.NewIdempotencyKey())
 	if err != nil {
 		return err
 	}
@@ -240,6 +249,44 @@ func RemoveTarget(ctx context.Context, rt *app.Runtime, ref, vmRef string) error
 	w := rt.Streams.Out
 	fmt.Fprintln(w, rumptyterm.Success(w, fmt.Sprintf("Removed %s from %s", vmName, lbName(&lb))))
 	fmt.Fprintf(w, "Targets: %s\n", targetNames(&lb))
+	return nil
+}
+
+func SetTargetWeight(ctx context.Context, rt *app.Runtime, ref, vmRef string, weight int) error {
+	vmRef = strings.TrimSpace(vmRef)
+	if vmRef == "" {
+		return fmt.Errorf("vm name or uid is required")
+	}
+	if err := ValidateWeight(weight); err != nil {
+		return err
+	}
+
+	spin := rumptyterm.StartSpinner(rt.ErrOut(), "Finding "+ref)
+	defer spin.Stop()
+	target, err := Find(ctx, rt, ref)
+	if err != nil {
+		return err
+	}
+	vmUID, vmName, err := findTarget(ctx, rt, &target, vmRef)
+	if err != nil {
+		return err
+	}
+
+	spin.Update(fmt.Sprintf("Setting the weight of %s on %s to %d", vmName, lbName(&target), weight))
+	workspace := strings.TrimSpace(rt.Config.Workspace)
+	result, err := rt.API().UpdateLoadBalancerTarget(ctx, workspace, target.UID, vmUID, weight, api.NewIdempotencyKey())
+	if err != nil {
+		return err
+	}
+	lb, err := waitForChange(ctx, rt, &result, &target, "change", "to apply the change", spin)
+	if err != nil {
+		return err
+	}
+	spin.Stop()
+
+	w := rt.Streams.Out
+	fmt.Fprintln(w, rumptyterm.Success(w, fmt.Sprintf("Set the weight of %s on %s to %d", vmName, lbName(&lb), weight)))
+	fmt.Fprintf(w, "Targets: %s\n", targetWeights(&lb))
 	return nil
 }
 

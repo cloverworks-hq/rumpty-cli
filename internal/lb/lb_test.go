@@ -181,6 +181,12 @@ func TestSettingsValidate(t *testing.T) {
 		"cidr":           {lb.Settings{AllowedCIDRs: &[]string{"10.0.0.1"}}, `invalid CIDR "10.0.0.1"`},
 		"path with tcp":  {lb.Settings{HealthProtocol: strp("tcp"), HealthPath: strp("/x")}, "only applies to http"},
 		"interval range": {lb.Settings{HealthInterval: intp(301)}, "between 1 and 300"},
+		"algorithm":      {lb.Settings{Algorithm: strp("random")}, `unknown algorithm "random"; choose one of round_robin, least_requests, source_ip`},
+		"slow start low": {lb.Settings{SlowStart: intp(-1)}, "between 0 (off) and 300"},
+		"slow start":     {lb.Settings{SlowStart: intp(301)}, "between 0 (off) and 300"},
+		"sticky algo":    {lb.Settings{Sticky: boolp(true), Algorithm: strp("source_ip")}, "only work with round_robin"},
+		"slow source_ip": {lb.Settings{SlowStart: intp(30), Algorithm: strp("source_ip")}, "round_robin and least_requests only"},
+		"slow sticky":    {lb.Settings{SlowStart: intp(30), Sticky: boolp(true)}, "does not work with sticky"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -188,6 +194,10 @@ func TestSettingsValidate(t *testing.T) {
 		})
 	}
 	ok := lb.Settings{Protocol: strp("grpc"), HealthProtocol: strp("tcp"), AllowedCIDRs: &[]string{"2001:db8::/32"}}
+	require.NoError(t, ok.Validate())
+	ok = lb.Settings{Algorithm: strp("least_requests"), SlowStart: intp(300), Sticky: boolp(false)}
+	require.NoError(t, ok.Validate())
+	ok = lb.Settings{Algorithm: strp("source_ip"), SlowStart: intp(0)}
 	require.NoError(t, ok.Validate())
 }
 
@@ -282,13 +292,13 @@ func TestAddTargets(t *testing.T) {
 	gomock.InOrder(
 		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
 		mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{web1, web2, web3}, nil),
-		mock.EXPECT().AddLoadBalancerTargets(gomock.Any(), "acme", "lb-1", []string{"vm-3"}, gomock.Any()).
+		mock.EXPECT().AddLoadBalancerTargets(gomock.Any(), "acme", "lb-1", []string{"vm-3"}, intp(4), gomock.Any()).
 			Return(api.LoadBalancerOperationResult{OperationID: "op-4"}, nil),
 		mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-4").Return(api.Operation{Status: "succeeded"}, nil),
 		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(after, nil),
 	)
 
-	require.NoError(t, lb.AddTargets(context.Background(), rt, "web", []string{"web-3"}))
+	require.NoError(t, lb.AddTargets(context.Background(), rt, "web", []string{"web-3"}, intp(4)))
 	assert.Contains(t, out.String(), "Added web-3 to web")
 	assert.Contains(t, out.String(), "Targets: web-1, Web Two, web-3")
 }
@@ -367,4 +377,115 @@ func TestGet_detailsAndJSON(t *testing.T) {
 	require.NoError(t, lb.Get(context.Background(), rt, "web", term.OutputJSON))
 	assert.Contains(t, out.String(), `"uid": "lb-1"`)
 	assert.Contains(t, out.String(), `"target_port": 8080`)
+}
+
+func TestCreate_sendsAlgorithmAndSlowStart(t *testing.T) {
+	rt, mock, _ := newRuntime(t)
+	gomock.InOrder(
+		mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{web1}, nil),
+		mock.EXPECT().CreateLoadBalancer(gomock.Any(), "acme", &api.CreateLoadBalancerRequest{
+			Name:       "web",
+			TargetPort: 8080,
+			VMUIDs:     []string{"vm-1"},
+			Algorithm:  strp("least_requests"),
+			SlowStart:  intp(30),
+		}, gomock.Any()).Return(api.LoadBalancerOperationResult{IsCompleted: true, LoadBalancer: new(readyLB())}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(readyLB(), nil),
+	)
+
+	require.NoError(t, lb.Create(context.Background(), rt, "web", &lb.Settings{
+		VMs: []string{"web-1"}, Port: intp(8080), Algorithm: strp("least_requests"), SlowStart: intp(30),
+	}))
+}
+
+func TestUpdate_algorithmOnly(t *testing.T) {
+	rt, mock, _ := newRuntime(t)
+	gomock.InOrder(
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().UpdateLoadBalancer(gomock.Any(), "acme", "lb-1", &api.UpdateLoadBalancerRequest{
+			Algorithm: strp("source_ip"),
+		}, gomock.Any()).Return(api.LoadBalancerOperationResult{IsCompleted: true}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(readyLB(), nil),
+	)
+
+	require.NoError(t, lb.Update(context.Background(), rt, "web", &lb.Settings{Algorithm: strp("source_ip")}))
+}
+
+func TestSetTargetWeight(t *testing.T) {
+	rt, mock, out := newRuntime(t)
+	after := readyLB()
+	after.Targets[1].Weight = 5
+
+	gomock.InOrder(
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{web1, web2}, nil),
+		mock.EXPECT().UpdateLoadBalancerTarget(gomock.Any(), "acme", "lb-1", "vm-2", 5, gomock.Any()).
+			Return(api.LoadBalancerOperationResult{OperationID: "op-6"}, nil),
+		mock.EXPECT().GetOperation(gomock.Any(), "acme", "op-6").Return(api.Operation{Status: "succeeded"}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(after, nil),
+	)
+
+	require.NoError(t, lb.SetTargetWeight(context.Background(), rt, "web", "web-2", 5))
+	assert.Contains(t, out.String(), "Set the weight of web-2 on web to 5")
+	assert.Contains(t, out.String(), "Targets: web-1 (weight 1), Web Two (weight 5)")
+}
+
+func TestSetTargetWeight_rejectsOutOfRangeBeforeCallingAPI(t *testing.T) {
+	rt, _, _ := newRuntime(t)
+	for _, w := range []int{0, 101} {
+		require.ErrorContains(t, lb.SetTargetWeight(context.Background(), rt, "web", "web-1", w), "weight must be between 1 and 100")
+	}
+}
+
+func TestSetTargetWeight_notATarget(t *testing.T) {
+	rt, mock, _ := newRuntime(t)
+	gomock.InOrder(
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{web1, web2, web3}, nil),
+	)
+
+	require.ErrorContains(t, lb.SetTargetWeight(context.Background(), rt, "web", "web-3", 2), "vm web-3 is not a target of web")
+}
+
+func TestGet_defaultsWhenServerOmitsNewFields(t *testing.T) {
+	rt, mock, out := newRuntime(t)
+	gomock.InOrder(
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(readyLB(), nil),
+		mock.EXPECT().GetLoadBalancerHealth(gomock.Any(), "acme", "lb-1").Return(api.LoadBalancerHealth{}, nil),
+	)
+
+	require.NoError(t, lb.Get(context.Background(), rt, "web", term.OutputTable))
+	assert.Contains(t, out.String(), "Algorithm:       round_robin")
+	assert.Contains(t, out.String(), "Slow start:      off")
+	assert.Regexp(t, `VM UID\s+WEIGHT`, out.String())
+	assert.Regexp(t, `vm-1\s+1\n`, out.String())
+	assert.Regexp(t, `vm-2\s+1\n`, out.String())
+}
+
+func TestGet_showsAlgorithmSlowStartAndWeights(t *testing.T) {
+	rt, mock, out := newRuntime(t)
+	configured := readyLB()
+	configured.Algorithm = "least_requests"
+	configured.SlowStart = 45
+	configured.Targets[0].Weight = 3
+	configured.Targets[1].Weight = 1
+	gomock.InOrder(
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(configured, nil),
+		mock.EXPECT().GetLoadBalancerHealth(gomock.Any(), "acme", "lb-1").Return(api.LoadBalancerHealth{}, nil),
+		mock.EXPECT().ListLoadBalancers(gomock.Any(), "acme").Return([]api.LoadBalancer{readyLB()}, nil),
+		mock.EXPECT().GetLoadBalancer(gomock.Any(), "acme", "lb-1").Return(configured, nil),
+	)
+
+	require.NoError(t, lb.Get(context.Background(), rt, "web", term.OutputTable))
+	assert.Contains(t, out.String(), "Algorithm:       least_requests")
+	assert.Contains(t, out.String(), "Slow start:      45s")
+	assert.Regexp(t, `vm-1\s+3\n`, out.String())
+
+	out.Reset()
+	require.NoError(t, lb.Get(context.Background(), rt, "web", term.OutputJSON))
+	assert.Contains(t, out.String(), `"algorithm": "least_requests"`)
+	assert.Contains(t, out.String(), `"slow_start_seconds": 45`)
+	assert.Contains(t, out.String(), `"weight": 3`)
 }

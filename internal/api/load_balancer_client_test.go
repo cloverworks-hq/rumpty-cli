@@ -116,14 +116,20 @@ func TestClient_UpdateLoadBalancer_sendsOnlySetFields(t *testing.T) {
 	}))
 
 	sticky := false
+	algorithm := "least_requests"
+	slowStart := 0
 	_, err := api.NewClient(srv.URL, "tok").UpdateLoadBalancer(context.Background(), "acme", "lb-1", &api.UpdateLoadBalancerRequest{
 		StickySessions: &sticky,
 		AllowedCIDRs:   &[]string{},
+		Algorithm:      &algorithm,
+		SlowStart:      &slowStart,
 	}, "key-2")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{
-		"sticky_sessions": false,
-		"allowed_cidrs":   []any{},
+		"sticky_sessions":    false,
+		"allowed_cidrs":      []any{},
+		"algorithm":          "least_requests",
+		"slow_start_seconds": float64(0),
 	}, body)
 }
 
@@ -131,18 +137,25 @@ func TestClient_LoadBalancerTargets(t *testing.T) {
 	t.Parallel()
 
 	var calls []string
-	var addBody map[string]any
+	bodies := map[string]map[string]any{}
 	srv := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.Path)
-		if r.Method == http.MethodPost {
+		if r.Method == http.MethodPost || r.Method == http.MethodPatch {
+			var body map[string]any
 			raw, _ := io.ReadAll(r.Body)
-			assert.NoError(t, json.Unmarshal(raw, &addBody))
+			assert.NoError(t, json.Unmarshal(raw, &body))
+			bodies[r.Method+" "+r.URL.Path] = body
 		}
 		writeJSON(t, w, http.StatusAccepted, apiEnvelope(true, "queued", "", lbQueued(t)))
 	}))
 
 	client := api.NewClient(srv.URL, "tok")
-	_, err := client.AddLoadBalancerTargets(context.Background(), "acme", "lb-1", []string{"vm-3"}, "k")
+	_, err := client.AddLoadBalancerTargets(context.Background(), "acme", "lb-1", []string{"vm-3"}, nil, "k")
+	require.NoError(t, err)
+	weight := 3
+	_, err = client.AddLoadBalancerTargets(context.Background(), "acme", "lb-2", []string{"vm-4"}, &weight, "k")
+	require.NoError(t, err)
+	_, err = client.UpdateLoadBalancerTarget(context.Background(), "acme", "lb-1", "vm-3", 7, "k")
 	require.NoError(t, err)
 	_, err = client.RemoveLoadBalancerTarget(context.Background(), "acme", "lb-1", "vm-3", "k")
 	require.NoError(t, err)
@@ -153,11 +166,15 @@ func TestClient_LoadBalancerTargets(t *testing.T) {
 
 	assert.Equal(t, []string{
 		"POST /v1/load-balancers/lb-1/targets",
+		"POST /v1/load-balancers/lb-2/targets",
+		"PATCH /v1/load-balancers/lb-1/targets/vm-3",
 		"DELETE /v1/load-balancers/lb-1/targets/vm-3",
 		"DELETE /v1/load-balancers/lb-1",
 		"GET /v1/load-balancers/lb-1",
 	}, calls)
-	assert.Equal(t, map[string]any{"vm_uids": []any{"vm-3"}}, addBody)
+	assert.Equal(t, map[string]any{"vm_uids": []any{"vm-3"}}, bodies["POST /v1/load-balancers/lb-1/targets"])
+	assert.Equal(t, map[string]any{"vm_uids": []any{"vm-4"}, "weight": float64(3)}, bodies["POST /v1/load-balancers/lb-2/targets"])
+	assert.Equal(t, map[string]any{"weight": float64(7)}, bodies["PATCH /v1/load-balancers/lb-1/targets/vm-3"])
 }
 
 func TestClient_CreateLoadBalancer_conflict(t *testing.T) {
