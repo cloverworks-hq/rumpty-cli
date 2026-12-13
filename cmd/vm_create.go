@@ -8,6 +8,7 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
 	"github.com/cloverworks-hq/rumpty-cli/internal/config"
+	"github.com/cloverworks-hq/rumpty-cli/internal/sshkeys"
 	"github.com/cloverworks-hq/rumpty-cli/internal/vm"
 )
 
@@ -15,9 +16,9 @@ func newVMCreateCmd(rt *app.Runtime) *cobra.Command {
 	var req api.CreateVMRequest
 	var wait bool
 	cmd := &cobra.Command{
-		Use:               "create <name> --plan <slug> --image <slug> --ssh-key <uid>",
+		Use:               "create <name> --plan <slug> --image <slug> --ssh-key <name|uid>",
 		Short:             "Create a VM from an OS image",
-		Example:           `  rumpty vm create web-1 --plan micro --image ubuntu-2604-lts --ssh-key "$SSH_KEY_UID" --ws acme --wait`,
+		Example:           `  rumpty vm create web-1 --plan micro --image ubuntu-2604-lts --ssh-key laptop --ws acme --wait`,
 		Args:              exactArgs(1, "missing VM name"),
 		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -46,6 +47,11 @@ func newVMCreateCmd(rt *app.Runtime) *cobra.Command {
 			if err := rt.Config.ValidateForSSH(); err != nil {
 				return config.NewUsageError("%v", err)
 			}
+			uids, err := sshkeys.ResolveUIDs(cmd.Context(), rt, req.SSHKeyUIDs)
+			if err != nil {
+				return err
+			}
+			req.SSHKeyUIDs = uids
 			req.VPCSlug = "default"
 			return vm.Create(cmd.Context(), rt, &req, wait)
 		},
@@ -54,7 +60,7 @@ func newVMCreateCmd(rt *app.Runtime) *cobra.Command {
 	flags.StringVar(&req.PlanSlug, "plan", "", "Compute plan slug (required)")
 	flags.StringVar(&req.ImageSlug, "image", "", "OS image slug (required)")
 	flags.StringVar(&req.ZoneSlug, "zone", "", "Zone slug (defaults to the API's default zone)")
-	flags.StringArrayVar(&req.SSHKeyUIDs, "ssh-key", nil, "SSH key UID to install (required, repeat for more keys)")
+	flags.StringArrayVar(&req.SSHKeyUIDs, "ssh-key", nil, "SSH key name or UID to install (required, repeat for more keys)")
 	flags.BoolVar(&wait, "wait", false, "Wait until the VM is running")
 	return cmd
 }

@@ -18,6 +18,11 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
+const (
+	laptopUID  = "019a7b10-2c3d-7e4f-8a9b-0c1d2e3f4a51"
+	desktopUID = "019a7b10-2c3d-7e4f-8a9b-0c1d2e3f4a52"
+)
+
 func runVMCreate(t *testing.T, handler http.HandlerFunc, args ...string) (string, string, error) {
 	t.Helper()
 	isolateCreds(t)
@@ -45,14 +50,43 @@ func TestVMCreate_queuesVM(t *testing.T) {
 		assert.NotEmpty(t, r.Header.Get("X-Idempotency"))
 		var body json.RawMessage
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-		assert.JSONEq(t, `{"name":"Web One","plan_slug":"micro","image_slug":"ubuntu-24-04","vpc_slug":"default","zone_slug":"lagos-1","ssh_key_uids":["key-1","key-2"]}`, string(body))
+		assert.JSONEq(t, `{"name":"Web One","plan_slug":"micro","image_slug":"ubuntu-24-04","vpc_slug":"default","zone_slug":"lagos-1","ssh_key_uids":["`+laptopUID+`","`+desktopUID+`"]}`, string(body))
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = io.WriteString(w, `{"success":true,"data":{"operation_id":"op-1","vm_uid":"vm-1","name":"Web One","status":"queued","vm_status":"provisioning"}}`)
-	}, " Web One ", "--plan", "micro", "--image", "ubuntu-24-04", "--zone", "lagos-1", "--ssh-key", "key-1", "--ssh-key", "key-2")
+	}, " Web One ", "--plan", "micro", "--image", "ubuntu-24-04", "--zone", "lagos-1", "--ssh-key", laptopUID, "--ssh-key", desktopUID)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Queued VM creation for Web One")
 	assert.Contains(t, out, "vm-1")
 	assert.Contains(t, out, "op-1")
+}
+
+func TestVMCreate_resolvesSSHKeyName(t *testing.T) {
+	_, _, err := runVMCreate(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/ssh-keys":
+			_, _ = io.WriteString(w, `{"success":true,"data":[{"uid":"`+laptopUID+`","name":"laptop"}]}`)
+		case "POST /v1/vms":
+			var body map[string]json.RawMessage
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			assert.JSONEq(t, `["`+laptopUID+`"]`, string(body["ssh_key_uids"]))
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = io.WriteString(w, `{"success":true,"data":{"operation_id":"op-1","vm_uid":"vm-1","name":"web","status":"queued"}}`)
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}, "web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", "laptop", "--ssh-key", laptopUID)
+	require.NoError(t, err)
+}
+
+func TestVMCreate_unknownSSHKeyDoesNotCreate(t *testing.T) {
+	_, _, err := runVMCreate(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method+" "+r.URL.Path != "GET /v1/ssh-keys" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, `{"success":true,"data":[{"uid":"`+laptopUID+`","name":"laptop"}]}`)
+	}, "web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", "nope")
+	require.EqualError(t, err, `ssh key "nope" not found; your keys: laptop`)
 }
 
 func TestVMCreate_wait(t *testing.T) {
@@ -75,7 +109,7 @@ func TestVMCreate_wait(t *testing.T) {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 					w.WriteHeader(http.StatusNotFound)
 				}
-			}, "Web One", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", "key-1", "--wait")
+			}, "Web One", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", laptopUID, "--wait")
 			assert.Contains(t, progress, "Waiting for Web One to start")
 			if status == "failed" {
 				require.ErrorContains(t, err, "create failed for Web One")
@@ -92,10 +126,10 @@ func TestVMCreate_usageErrors(t *testing.T) {
 	cases := map[string][]string{
 		"missing VM name":             {},
 		"VM name is empty":            {" "},
-		"--plan is required":          {"web", "--image", "ubuntu-24-04", "--ssh-key", "key-1"},
-		"--image is required":         {"web", "--plan", "micro", "--ssh-key", "key-1"},
+		"--plan is required":          {"web", "--image", "ubuntu-24-04", "--ssh-key", laptopUID},
+		"--image is required":         {"web", "--plan", "micro", "--ssh-key", laptopUID},
 		"--ssh-key is required":       {"web", "--plan", "micro", "--image", "ubuntu-24-04"},
-		"--ssh-key must not be empty": {"web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", "key-1", "--ssh-key", " "},
+		"--ssh-key must not be empty": {"web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", laptopUID, "--ssh-key", " "},
 	}
 	for want, args := range cases {
 		t.Run(want, func(t *testing.T) {
@@ -113,7 +147,7 @@ func TestVMCreate_reportsAPIError(t *testing.T) {
 	out, _, err := runVMCreate(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusPaymentRequired)
 		_, _ = io.WriteString(w, `{"success":false,"message":"Your account is past due.","action":"past_due"}`)
-	}, "web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", "key-1")
+	}, "web", "--plan", "micro", "--image", "ubuntu-24-04", "--ssh-key", laptopUID)
 	require.ErrorContains(t, err, "Your account is past due.")
 	assert.Empty(t, strings.TrimSpace(out))
 }
