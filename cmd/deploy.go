@@ -16,6 +16,7 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/config"
 	"github.com/cloverworks-hq/rumpty-cli/internal/deploy"
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
+	"github.com/cloverworks-hq/rumpty-cli/pkg/cmdutil"
 )
 
 func newDeployCmd(rt *app.Runtime) *cobra.Command {
@@ -32,6 +33,7 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 		Example: `  rumpty deploy
   rumpty deploy ./api --name api --plan deploy-tiny --port 3000
   rumpty deploy --dry-run
+  rumpty deploy diff
   rumpty deploy --yes --json
   rumpty deploy ls
   rumpty deploy logs my-app
@@ -57,7 +59,7 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 	f.BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
 	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of streaming the build")
 	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Upload files that look like secrets")
-	cmd.AddCommand(newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt), newDeployDeleteCmd(rt))
+	cmd.AddCommand(newDeployDiffCmd(rt), newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt), newDeployDeleteCmd(rt))
 	return cmd
 }
 
@@ -74,6 +76,49 @@ func deployFolderArg(cmd *cobra.Command, args []string) (string, error) {
 		return "", config.NewUsageError("%v; did you mean rumpty deploy %s?", err, suggestions[0])
 	}
 	return "", config.NewUsageError("%v", err)
+}
+
+func newDeployDiffCmd(rt *app.Runtime) *cobra.Command {
+	opts := &deploy.DiffOptions{}
+	cmd := &cobra.Command{
+		Use:   "diff [path]",
+		Short: "Show what a deploy of a folder would change",
+		Long: `Compare the files rumpty deploy would upload from a folder (the current one by default) with the source of its deployment's live run, and show what rumpty.toml would change in the deployment's settings.
+The same ignore rules and secret check as rumpty deploy apply. Reading the live source needs permission to read the deployment's secrets; without it only the rumpty.toml settings are compared. Binary files and files over 1 MiB are listed without their contents.
+For an app built from a git repository it prints the live commit and, for GitHub, a compare link.
+Output goes through a pager on a terminal: $RUMPTY_PAGER, else $PAGER, else less; --no-pager turns it off.
+It exits 0 even when there are differences, unless --exit-code is given; then it exits 1 when there are and 2 when the comparison fails.`,
+		Example: `  rumpty deploy diff
+  rumpty deploy diff ./api --stat
+  rumpty deploy diff --name-only
+  rumpty deploy diff --deployment my-app --ws acme --json
+  rumpty deploy diff --exit-code --no-pager`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if opts.Stat && opts.NameOnly {
+				return config.NewUsageError("--stat and --name-only can't be combined")
+			}
+			path, err := deployFolderArg(cmd, args)
+			if err != nil {
+				return err
+			}
+			err = deploy.Diff(cmd.Context(), rt, path, opts)
+			var exit *cmdutil.ExitError
+			if opts.ExitCode && err != nil && !errors.As(err, &exit) && !config.IsUsageError(err) {
+				return &cmdutil.ExitError{Code: 2, Err: err}
+			}
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&opts.Deployment, "deployment", "", "Compare with this deployment (name, slug or uid) instead of the linked one")
+	f.BoolVar(&opts.Stat, "stat", false, "Show the changed files and their line counts, without the diffs")
+	f.BoolVar(&opts.NameOnly, "name-only", false, "Show only the paths of changed files")
+	f.BoolVar(&opts.JSON, "json", false, "Print the changed files, their status and line counts as JSON, without contents")
+	f.BoolVar(&opts.ExitCode, "exit-code", false, "Exit 1 when there are differences")
+	f.BoolVar(&opts.NoPager, "no-pager", false, "Write straight to the terminal instead of through a pager")
+	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Compare files that look like secrets too, as rumpty deploy --include-secrets uploads them")
+	return cmd
 }
 
 func newDeployGetCmd(rt *app.Runtime) *cobra.Command {

@@ -29,3 +29,8 @@ func (s Streams) InputIsTerminal() bool {
 	}
 	return term.IsTerminal(int(f.Fd())) //nolint:gosec // fd is small on supported platforms
 }
+
+func (s Streams) OutputIsTerminal() bool {
+	f, ok := s.Out.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd())) //nolint:gosec // fd is small on supported platforms
+}

@@ -27,6 +27,8 @@ const (
 	defaultHealthPath = "/"
 )
 
+var errNotLinked = config.NewUsageError("this folder is not linked to a deployment; pass --deployment <name>")
+
 type PullOptions struct {
 	Deployment string
 	Force      bool
@@ -231,7 +233,7 @@ func pullTarget(ctx context.Context, rt *app.Runtime, dir, ref string) (api.Work
 		}
 		uid = link.Deployment
 	default:
-		return api.Workspace{}, api.Deployment{}, config.NewUsageError("this folder is not linked to a deployment; pass --deployment <name>")
+		return api.Workspace{}, api.Deployment{}, errNotLinked
 	}
 	deployment, err := rt.API().GetDeployment(ctx, ws.Slug, uid)
 	return ws, deployment, err
@@ -305,7 +307,7 @@ func tomlString(s string) string {
 func renderToml(w io.Writer, d *api.Deployment, env map[string]string) ([]byte, error) {
 	t := &tomlWriter{w: w}
 	t.b.WriteString("# Deploy settings pulled from " + d.Slug + ". Reference: " + tomlDocsURL + "\n")
-	if root := strings.Trim(path.Clean("/"+strings.TrimSpace(d.RootDirectory)), "/"); root != "" {
+	if root := cleanRoot(d.RootDirectory); root != "" {
 		t.add("", "root = "+tomlString(root))
 	}
 	if c := strings.TrimSpace(d.BuildCommand); c != "" {
@@ -331,6 +333,10 @@ func renderToml(w io.Writer, d *api.Deployment, env map[string]string) ([]byte, 
 		return nil, fmt.Errorf("the settings of %s don't make a valid %s: %w", d.Slug, rumptytoml.FileName, err)
 	}
 	return data, nil
+}
+
+func cleanRoot(root string) string {
+	return strings.Trim(path.Clean("/"+strings.TrimSpace(root)), "/")
 }
 
 func scaleLines(d *api.Deployment) []string {

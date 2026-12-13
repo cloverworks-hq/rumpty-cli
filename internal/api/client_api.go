@@ -71,6 +71,8 @@ type ClientAPI interface {
 	CreateDeploymentSource(ctx context.Context, workspace string, req *CreateDeploymentSourceRequest) (DeploymentSourceRegistration, error)
 	UploadDeploymentSource(ctx context.Context, upload *SourceUpload, body io.Reader, size int64) error
 	CompleteDeploymentSource(ctx context.Context, workspace, sourceUID string) (DeploymentSource, error)
+	GetDeploymentSourceDownload(ctx context.Context, workspace, sourceUID string) (SourceDownload, error)
+	DownloadDeploymentSource(ctx context.Context, download *SourceDownload) (io.ReadCloser, error)
 	CreateDeployment(ctx context.Context, workspace string, req *CreateDeploymentRequest, idempotency string) (DeploymentOperation, error)
 	DeploySource(ctx context.Context, workspace, deploymentUID string, req DeploySourceRequest, idempotency string) (DeploymentOperation, error)
 	ListAssetBuckets(ctx context.Context, workspace string) ([]AssetBucket, error)

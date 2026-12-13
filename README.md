@@ -166,7 +166,9 @@ What gets uploaded:
 
 `--dry-run` lists the files that would be uploaded and their total size. `--detach` returns once the deploy has started, `--message` saves a note with the run, and `--json` prints the deployment, run, URL and uploaded source as JSON. Ctrl-C while the build streams stops watching; the deploy keeps going.
 
-A folder named like a `deploy` subcommand, such as `logs`, is deployed with `rumpty deploy ./logs`.
+A folder named like a `deploy` subcommand, such as `logs` or `diff`, is deployed with `rumpty deploy ./logs`.
+
+`rumpty deploy diff [path]` shows what a deploy would change before you run it: it compares the files `rumpty deploy` would upload (same ignore rules and secret check) with the source of the deployment's live run, then lists what `rumpty.toml` would change in its settings (`port: 8080 → 3000`). `--stat` and `--name-only` shorten the output, `--json` prints the changed files with their status and line counts, and `--exit-code` exits 1 when there are differences and 2 when it can't compare. Binary files and files over 1 MiB are listed without contents. Reading the live source needs permission to read the deployment's secrets; without it only the settings are compared (and `--exit-code` exits 2). On a terminal the output goes through `$RUMPTY_PAGER`, `$PAGER` or `less` (`--no-pager` turns it off). For an app built from git it prints the live commit and a GitHub compare link.
 
 ### Deploy settings in rumpty.toml
 

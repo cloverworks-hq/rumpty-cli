@@ -173,6 +173,7 @@ type DeploymentRun struct {
 	Branch        string `json:"branch,omitempty"`
 	CommitSHA     string `json:"commit_sha,omitempty"`
 	CommitMessage string `json:"commit_message,omitempty"`
+	SourceUID     string `json:"source_uid,omitempty"`
 	CreatedAt     string `json:"created_at"`
 	FinishedAt    string `json:"finished_at,omitempty"`
 	LastFailure   string `json:"last_failure,omitempty"`

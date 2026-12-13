@@ -650,6 +650,21 @@ func (mr *MockClientAPIMockRecorder) DetachVolume(ctx, workspace, volumeUID any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DetachVolume", reflect.TypeOf((*MockClientAPI)(nil).DetachVolume), ctx, workspace, volumeUID)
 }
 
+// DownloadDeploymentSource mocks base method.
+func (m *MockClientAPI) DownloadDeploymentSource(ctx context.Context, download *api.SourceDownload) (io.ReadCloser, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DownloadDeploymentSource", ctx, download)
+	ret0, _ := ret[0].(io.ReadCloser)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DownloadDeploymentSource indicates an expected call of DownloadDeploymentSource.
+func (mr *MockClientAPIMockRecorder) DownloadDeploymentSource(ctx, download any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DownloadDeploymentSource", reflect.TypeOf((*MockClientAPI)(nil).DownloadDeploymentSource), ctx, download)
+}
+
 // DownloadInvoicePDF mocks base method.
 func (m *MockClientAPI) DownloadInvoicePDF(ctx context.Context, uid string) ([]byte, error) {
 	m.ctrl.T.Helper()
@@ -798,6 +813,21 @@ func (m *MockClientAPI) GetDeploymentRun(ctx context.Context, workspace, deploym
 func (mr *MockClientAPIMockRecorder) GetDeploymentRun(ctx, workspace, deploymentUID, runUID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeploymentRun", reflect.TypeOf((*MockClientAPI)(nil).GetDeploymentRun), ctx, workspace, deploymentUID, runUID)
+}
+
+// GetDeploymentSourceDownload mocks base method.
+func (m *MockClientAPI) GetDeploymentSourceDownload(ctx context.Context, workspace, sourceUID string) (api.SourceDownload, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetDeploymentSourceDownload", ctx, workspace, sourceUID)
+	ret0, _ := ret[0].(api.SourceDownload)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetDeploymentSourceDownload indicates an expected call of GetDeploymentSourceDownload.
+func (mr *MockClientAPIMockRecorder) GetDeploymentSourceDownload(ctx, workspace, sourceUID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDeploymentSourceDownload", reflect.TypeOf((*MockClientAPI)(nil).GetDeploymentSourceDownload), ctx, workspace, sourceUID)
 }
 
 // GetFirewallPolicy mocks base method.

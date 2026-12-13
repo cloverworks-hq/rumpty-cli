@@ -22,11 +22,21 @@ var (
 	greenStyle   = lipgloss.NewStyle().Foreground(emerald)
 	yellowStyle  = lipgloss.NewStyle().Foreground(brandOrange)
 	redStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	addedStyle   = greenStyle.TabWidth(lipgloss.NoTabConversion)
+	removedStyle = redStyle.TabWidth(lipgloss.NoTabConversion)
 )
 
 // Accent returns s in the RumptyCloud sky blue when w is a color-capable terminal.
 func Accent(w io.Writer, s string) string {
 	return stylize(w, s, &accentStyle)
+}
+
+func Added(w io.Writer, s string) string {
+	return stylize(w, s, &addedStyle)
+}
+
+func Removed(w io.Writer, s string) string {
+	return stylize(w, s, &removedStyle)
 }
 
 // Success returns a green "✓ s" line on terminals and plain s elsewhere.
