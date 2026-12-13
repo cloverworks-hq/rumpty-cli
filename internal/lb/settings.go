@@ -3,6 +3,7 @@ package lb
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
@@ -10,6 +11,15 @@ import (
 
 // MaxTargets is the most VMs one load balancer can send traffic to.
 const MaxTargets = 10
+
+const (
+	DefaultAlgorithm = "round_robin"
+	MaxSlowStart     = 300
+	MinWeight        = 1
+	MaxWeight        = 100
+)
+
+var Algorithms = []string{DefaultAlgorithm, "least_requests", "source_ip"}
 
 // Settings holds the load balancer fields a command sets. Nil fields are left
 // to the server default on create and unchanged on update.
@@ -25,6 +35,8 @@ type Settings struct {
 	UnhealthyThreshold *int
 	Sticky             *bool
 	AllowedCIDRs       *[]string
+	Algorithm          *string
+	SlowStart          *int
 }
 
 func (s *Settings) Validate() error {
@@ -58,6 +70,23 @@ func (s *Settings) Validate() error {
 	for _, t := range []*int{s.HealthyThreshold, s.UnhealthyThreshold} {
 		if t != nil && (*t < 1 || *t > 10) {
 			return fmt.Errorf("health check thresholds must be between 1 and 10")
+		}
+	}
+	if s.Algorithm != nil && !slices.Contains(Algorithms, *s.Algorithm) {
+		return fmt.Errorf("unknown algorithm %q; choose one of %s", *s.Algorithm, strings.Join(Algorithms, ", "))
+	}
+	if s.SlowStart != nil && (*s.SlowStart < 0 || *s.SlowStart > MaxSlowStart) {
+		return fmt.Errorf("slow start must be between 0 (off) and %d seconds", MaxSlowStart)
+	}
+	if s.Sticky != nil && *s.Sticky && s.Algorithm != nil && *s.Algorithm != DefaultAlgorithm {
+		return fmt.Errorf("sticky sessions pin clients with a cookie and only work with %s; drop --sticky to use %s", DefaultAlgorithm, *s.Algorithm)
+	}
+	if s.SlowStart != nil && *s.SlowStart > 0 {
+		if s.Algorithm != nil && *s.Algorithm == "source_ip" {
+			return fmt.Errorf("slow start works with round_robin and least_requests only")
+		}
+		if s.Sticky != nil && *s.Sticky {
+			return fmt.Errorf("slow start does not work with sticky sessions")
 		}
 	}
 	if s.AllowedCIDRs != nil {
@@ -95,5 +124,12 @@ func (s *Settings) allowedCIDRs() *[]string {
 
 func (s *Settings) IsEmpty() bool {
 	return s.VMs == nil && s.Port == nil && s.Protocol == nil && s.healthCheck() == nil &&
-		s.Sticky == nil && s.AllowedCIDRs == nil
+		s.Sticky == nil && s.AllowedCIDRs == nil && s.Algorithm == nil && s.SlowStart == nil
+}
+
+func ValidateWeight(weight int) error {
+	if weight < MinWeight || weight > MaxWeight {
+		return fmt.Errorf("weight must be between %d and %d", MinWeight, MaxWeight)
+	}
+	return nil
 }
