@@ -59,6 +59,24 @@ func TestClient_IssueSSHCert(t *testing.T) {
 			},
 		},
 		{
+			name:      "host CA keys",
+			workspace: "acme",
+			status:    http.StatusOK,
+			envelope: apiEnvelope(true, "", "", map[string]any{
+				"router_user":         "rumpty+vm-1",
+				"edge_host":           "edge.example",
+				"certificate":         "ssh-ed25519-cert-v01@openssh.com AAAA",
+				"host_ca_public_keys": []string{"ssh-ed25519 AAAA1", "ssh-ed25519 AAAA2"},
+			}),
+			want: api.CertResponse{
+				RouterUser:       "rumpty+vm-1",
+				EdgeHost:         "edge.example",
+				EdgePort:         22,
+				Certificate:      "ssh-ed25519-cert-v01@openssh.com AAAA",
+				HostCAPublicKeys: []string{"ssh-ed25519 AAAA1", "ssh-ed25519 AAAA2"},
+			},
+		},
+		{
 			name:       "API forbidden",
 			workspace:  "acme",
 			status:     http.StatusForbidden,

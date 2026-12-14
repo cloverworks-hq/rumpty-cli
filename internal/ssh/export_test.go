@@ -7,7 +7,20 @@ func BuildSSHArgsForTest(proxyCommand string, session *api.CertResponse, opts *O
 }
 
 func BuildProxyCommandForTest(sshBin string, session *api.CertResponse, keyPath, certPath string) string {
-	return buildProxyCommand(sshBin, session, keyPath, certPath, false)
+	return buildProxyCommand(sshBin, session, sessionFiles{keyPath: keyPath, certPath: certPath}, false)
+}
+
+func BuildProxyCommandWithKnownHostsForTest(sshBin string, session *api.CertResponse, keyPath, certPath, knownHosts string) string {
+	return buildProxyCommand(sshBin, session, sessionFiles{keyPath: keyPath, certPath: certPath, edgeKnownHosts: knownHosts}, false)
+}
+
+func WriteSessionKeysForTest(key KeyPair, session *api.CertResponse) (keyPath, certPath, knownHosts string, cleanup func(), err error) {
+	files, cleanup, err := writeSessionKeys(key, session)
+	return files.keyPath, files.certPath, files.edgeKnownHosts, cleanup, err
+}
+
+func SSHRunErrorForTest(err error, sshStderr string, session *api.CertResponse) error {
+	return sshRunError(err, sshStderr, session, nil)
 }
 
 func KnownHostsFileForTest() (string, error) {
