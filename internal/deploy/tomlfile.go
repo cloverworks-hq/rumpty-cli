@@ -100,7 +100,8 @@ func starterToml(port int, found bool) []byte {
 	b.WriteString("# Every field is optional: a field left out keeps the value set in the console.\n")
 	b.WriteString("# Reference: " + tomlDocsURL + "\n\n")
 	b.WriteString("# root = \"apps/api\"\n\n")
-	b.WriteString("# [build]\n# method = \"auto\"\n# command = \"npm run build\"\n\n")
+	b.WriteString("# [build]\n# method = \"auto\"\n# command = \"npm run build\"\n")
+	b.WriteString("# Dockerfile path relative to root; only with method = \"dockerfile\".\n# dockerfile = \"Dockerfile\"\n\n")
 	if !found {
 		port = 8080
 	}
