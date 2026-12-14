@@ -1,0 +1,19 @@
+Run run-6-abcdefg · queued · 2026-11-30 08:00 · following, Ctrl-C to stop
+  › Starting deploy
+  › Starting deploy       Waiting for a machine to start the build
+  › Starting deploy       Preparing deployment build
+  › Starting deploy       Warming the build cache
+  › Starting deploy       Build started
+  ✓ Starting deploy       run run-6-abcdefg            4.0s
+  › Building application  Preparing uploaded source
+  › Building application  Detecting application
+  › Building application  Building image
+Connection lost; reconnecting…
+  › Building application  Build completed
+  › Building application  Pushing image to registry
+  ✓ Building application                             1m 37s
+  › Starting application  Checking the image
+  › Starting application  Something new from the server
+  ✓ Starting application                                15s
+
+  ✓ Deployment successful in 1m 56s

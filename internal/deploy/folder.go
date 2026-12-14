@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/cloverworks-hq/rumpty-cli/internal/api"
 	"github.com/cloverworks-hq/rumpty-cli/internal/app"
@@ -79,6 +80,8 @@ type folderResult struct {
 	URL        string       `json:"url"`
 	Source     sourceResult `json:"source"`
 	RumptyToml *tomlApplied `json:"rumpty_toml,omitempty"`
+
+	run api.DeploymentRun
 }
 
 type sourceResult struct {
@@ -160,22 +163,36 @@ func Folder(ctx context.Context, rt *app.Runtime, path string, opts *FolderOptio
 		return err
 	}
 	rt.Config.Workspace = target.workspace.Slug
-	result, err := startFolderDeploy(ctx, rt, dir, listing, target, opts)
+	started := time.Now()
+	w := rt.ErrOut()
+	fmt.Fprintf(w, "%s%s\n\n", term.Bold(w, "Deploying "+target.name()), term.Muted(w, " to "+target.workspace.Slug))
+	steps := term.NewTasks(w, stepLabelWidth)
+	defer steps.Close()
+	result, err := startFolderDeploy(ctx, rt, steps, dir, listing, target, opts)
 	if err != nil {
 		return err
 	}
 	if opts.Detach {
-		w := rt.ErrOut()
+		steps.Finish(term.TaskDone, runDetail(result.Run), 0)
+		steps.Close()
+		fmt.Fprintln(w)
 		fmt.Fprintln(w, term.Muted(w, "Watch it with: rumpty deploy logs "+result.Slug+" -f"))
 		return printFolderResult(rt, opts, result, nil)
 	}
-	followErr := followBuild(ctx, rt, opts, result)
+	followErr := followBuild(ctx, rt, steps, opts, result, started)
 	var stopped *app.InterruptedError
 	if errors.As(followErr, &stopped) {
 		return followErr
 	}
 	refreshResult(ctx, rt, result, followErr == nil)
 	return printFolderResult(rt, opts, result, followErr)
+}
+
+func (t *folderTarget) name() string {
+	if t.deployment != nil {
+		return t.deployment.Slug
+	}
+	return t.setup.name
 }
 
 func scanFolder(w io.Writer, path, dir string) (*source.Listing, error) {
@@ -200,25 +217,47 @@ func newFolderResult(workspace string, deployment *api.Deployment, op *api.Deplo
 		Source:     src,
 	}
 	if op.Run != nil {
-		result.Run, result.Status = op.Run.UID, op.Run.Status
+		result.Run, result.Status, result.run = op.Run.UID, op.Run.Status, *op.Run
 	}
 	return result
 }
 
-func followBuild(ctx context.Context, rt *app.Runtime, opts *FolderOptions, result *folderResult) error {
-	followRT := rt
-	if opts.JSON {
-		copied := *rt
-		copied.Streams.Out = rt.ErrOut()
-		followRT = &copied
-	}
+func followBuild(ctx context.Context, rt *app.Runtime, steps *term.Tasks, opts *FolderOptions, result *folderResult, started time.Time) error {
 	still := app.StillRunning{What: "The deploy of " + result.Slug + " is still running", Check: "rumpty deploy logs " + result.Slug + " -f"}
+	if opts.Logs || opts.JSON || result.Run == "" {
+		steps.Finish(term.TaskDone, runDetail(result.Run), 0)
+		steps.Close()
+		followRT := rt
+		if opts.JSON {
+			copied := *rt
+			copied.Streams.Out = rt.ErrOut()
+			followRT = &copied
+		}
+		return rt.Wait(ctx, nil, still, func(ctx context.Context) error {
+			if err := FollowRun(ctx, followRT, result.Deployment, result.Run, term.OutputTable, !opts.Logs && !opts.JSON); err != nil {
+				return err
+			}
+			return ctx.Err()
+		})
+	}
+	progress := newBuildProgress(steps, result.Slug, result.Workspace)
+	progress.since = started
+	progress.retry = "run the same command with --logs"
+	deployment := api.Deployment{UID: result.Deployment, Slug: result.Slug}
+	run := result.run
 	return rt.Wait(ctx, nil, still, func(ctx context.Context) error {
-		if err := FollowRun(ctx, followRT, result.Deployment, result.Run, term.OutputTable, !opts.Logs && !opts.JSON); err != nil {
+		if err := followRun(ctx, rt, &deployment, &run, term.OutputTable, progress); err != nil {
 			return err
 		}
 		return ctx.Err()
 	})
+}
+
+func runDetail(uid string) string {
+	if uid == "" {
+		return ""
+	}
+	return "run " + shortID(uid)
 }
 
 func refreshResult(ctx context.Context, rt *app.Runtime, result *folderResult, built bool) {
@@ -241,7 +280,7 @@ func refreshResult(ctx context.Context, rt *app.Runtime, result *folderResult, b
 	}
 	if result.URL != "" {
 		w := rt.ErrOut()
-		fmt.Fprintln(w, term.Success(w, "Live at "+result.URL))
+		fmt.Fprintf(w, "\n  %s %s\n", term.Bold(w, "Live at"), term.Hyperlink(w, result.URL))
 	}
 }
 
@@ -456,10 +495,12 @@ func setupTarget(ctx context.Context, rt *app.Runtime, dir string, opts *FolderO
 	return &folderTarget{workspace: answers.workspace, setup: &answers}, nil
 }
 
-func startFolderDeploy(ctx context.Context, rt *app.Runtime, dir string, listing *source.Listing, target *folderTarget, opts *FolderOptions) (*folderResult, error) {
+func startFolderDeploy(ctx context.Context, rt *app.Runtime, steps *term.Tasks, dir string, listing *source.Listing, target *folderTarget, opts *FolderOptions) (*folderResult, error) {
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	src, err := packAndUpload(sigCtx, rt, dir, listing, target)
+	uiRT := *rt
+	uiRT.Streams.ErrOut = steps
+	src, err := packAndUpload(sigCtx, &uiRT, steps, dir, listing, target)
 	if sigCtx.Err() != nil && (err == nil || errors.Is(err, context.Canceled)) {
 		return nil, errStoppedBeforeDeploy
 	}
@@ -469,45 +510,70 @@ func startFolderDeploy(ctx context.Context, rt *app.Runtime, dir string, listing
 	var applied *tomlApplied
 	if opts.toml != nil {
 		if target.deployment == nil {
-			if err := createWithoutDeploy(ctx, rt, dir, target, src.UID); err != nil {
+			steps.Start(labelCreate, "")
+			err := createWithoutDeploy(ctx, &uiRT, dir, target, src.UID)
+			endStep(steps, err, target.setup.plan.Slug)
+			if err != nil {
 				return nil, err
 			}
 		}
 		if sigCtx.Err() != nil {
 			return nil, errStoppedBeforeDeploy
 		}
-		if applied, err = applyToml(ctx, rt, target.workspace.Slug, target.deployment, opts.toml); err != nil {
+		steps.Start(labelToml, "")
+		applied, err = applyToml(ctx, &uiRT, target.workspace.Slug, target.deployment, opts.toml)
+		if err != nil {
+			endStep(steps, err, "")
 			return nil, err
 		}
+		endStep(steps, nil, tomlSummary(applied))
 		if sigCtx.Err() != nil {
 			return nil, errStoppedBeforeDeploy
 		}
 	}
-	deployment, op, err := startDeploy(ctx, rt, target, src.UID, opts.Message)
+	if target.deployment == nil {
+		steps.Start(labelCreate, "")
+	} else {
+		steps.Start(labelStart, "")
+	}
+	deployment, op, err := startDeploy(ctx, &uiRT, target, src.UID, opts.Message)
 	if err != nil {
+		endStep(steps, err, "")
 		return nil, err
 	}
-	w := rt.ErrOut()
-	if target.writeLink {
-		saveLink(w, dir, target.workspace.UID, deployment)
+	if target.deployment == nil {
+		endStep(steps, nil, target.setup.plan.Slug)
+		steps.Start(labelStart, "")
 	}
-	fmt.Fprintln(w, term.Success(w, "Deploying "+deployment.Slug+runSuffix(&op)))
+	if target.writeLink {
+		saveLink(steps, dir, target.workspace.UID, deployment)
+	}
 	result := newFolderResult(target.workspace.Slug, deployment, &op, src)
 	result.RumptyToml = applied
 	return result, nil
 }
 
-func packAndUpload(ctx context.Context, rt *app.Runtime, dir string, listing *source.Listing, target *folderTarget) (sourceResult, error) {
-	w := rt.ErrOut()
+func endStep(steps *term.Tasks, err error, detail string) {
+	switch {
+	case err == nil:
+		steps.Finish(term.TaskDone, detail, 0)
+	case errors.Is(err, context.Canceled):
+		steps.Finish(term.TaskStopped, "", 0)
+	default:
+		steps.Finish(term.TaskFailed, "", 0)
+	}
+}
+
+func packAndUpload(ctx context.Context, rt *app.Runtime, steps *term.Tasks, dir string, listing *source.Listing, target *folderTarget) (sourceResult, error) {
 	files := term.Plural(len(listing.Files), "file", "files")
-	spin := term.StartSpinner(w, "Packing "+files)
+	steps.Start(labelPrepare, files)
 	archive, err := source.Pack(ctx, listing)
-	spin.Stop()
 	if err != nil {
+		endStep(steps, err, "")
 		return sourceResult{}, err
 	}
 	defer archive.Remove()
-	fmt.Fprintln(w, term.Success(w, fmt.Sprintf("Packed %s (%s)", files, term.Bytes(archive.Size))))
+	endStep(steps, nil, files+" · "+term.Bytes(archive.Size))
 
 	req := &api.CreateDeploymentSourceRequest{SHA256: archive.SHA256, SizeBytes: archive.Size}
 	if target.deployment != nil {
@@ -516,34 +582,33 @@ func packAndUpload(ctx context.Context, rt *app.Runtime, dir string, listing *so
 	if git := source.Git(ctx, dir); git != nil {
 		req.Git = &api.DeploymentSourceGit{Branch: git.Branch, Commit: git.Commit, Dirty: git.Dirty}
 	}
-	return uploadArchive(ctx, rt, target.workspace.Slug, archive, req)
+	steps.Start(labelUpload, term.Bytes(archive.Size))
+	src, err := uploadArchive(ctx, rt, target.workspace.Slug, archive, req)
+	detail := term.Bytes(archive.Size)
+	if src.Reused {
+		detail = "cache hit"
+	}
+	endStep(steps, err, detail)
+	return src, err
 }
 
 func uploadArchive(ctx context.Context, rt *app.Runtime, workspace string, archive *source.Archive, req *api.CreateDeploymentSourceRequest) (sourceResult, error) {
-	w := rt.ErrOut()
-	spin := term.StartSpinner(w, "Uploading "+term.Bytes(archive.Size))
-	defer spin.Stop()
 	reg, err := rt.API().CreateDeploymentSource(ctx, workspace, req)
 	if err != nil {
 		return sourceResult{}, err
 	}
 	result := sourceResult{UID: reg.Source.UID, SHA256: archive.SHA256, SizeBytes: archive.Size, Reused: reg.Upload == nil}
-	if result.Reused {
-		spin.Stop()
-		fmt.Fprintln(w, term.Success(w, "Already uploaded; reusing it"))
-		if reg.Source.Status == sourceStatusReady {
-			return result, nil
+	if result.Reused && reg.Source.Status == sourceStatusReady {
+		return result, nil
+	}
+	if !result.Reused {
+		if err := putArchive(ctx, rt, reg.Upload, archive); err != nil {
+			return sourceResult{}, err
 		}
-	} else if err := putArchive(ctx, rt, reg.Upload, archive); err != nil {
-		return sourceResult{}, err
 	}
 	src, err := rt.API().CompleteDeploymentSource(ctx, workspace, reg.Source.UID)
 	if err != nil {
 		return sourceResult{}, err
-	}
-	spin.Stop()
-	if !result.Reused {
-		fmt.Fprintln(w, term.Success(w, "Uploaded "+term.Bytes(archive.Size)))
 	}
 	if src.UID != "" {
 		result.UID = src.UID
@@ -582,8 +647,6 @@ func startDeploy(ctx context.Context, rt *app.Runtime, target *folderTarget, sou
 }
 
 func deploySource(ctx context.Context, rt *app.Runtime, target *folderTarget, sourceUID, message string) (api.DeploymentOperation, error) {
-	spin := term.StartSpinner(rt.ErrOut(), "Starting a deploy of "+target.deployment.Slug)
-	defer spin.Stop()
 	req := api.DeploySourceRequest{SourceUID: sourceUID, CommitMessage: strings.TrimSpace(message)}
 	return rt.API().DeploySource(ctx, target.workspace.Slug, target.deployment.UID, req, api.NewIdempotencyKey())
 }
@@ -594,8 +657,6 @@ func createDeployment(ctx context.Context, rt *app.Runtime, target *folderTarget
 		fmt.Fprintln(w, term.Muted(w, "--message is not saved for the first deploy, which creates the app"))
 	}
 	s := target.setup
-	spin := term.StartSpinner(w, "Creating "+s.name+" in "+target.workspace.Slug)
-	defer spin.Stop()
 	req := &api.CreateDeploymentRequest{Name: s.name, PlanSlug: s.plan.Slug, SourceUID: sourceUID, Port: s.port, DeployNow: true}
 	return rt.API().CreateDeployment(ctx, target.workspace.Slug, req, createKey(target.workspace.UID, s.name, sourceUID))
 }
@@ -603,10 +664,8 @@ func createDeployment(ctx context.Context, rt *app.Runtime, target *folderTarget
 func createWithoutDeploy(ctx context.Context, rt *app.Runtime, dir string, target *folderTarget, sourceUID string) error {
 	w := rt.ErrOut()
 	s := target.setup
-	spin := term.StartSpinner(w, "Creating "+s.name+" in "+target.workspace.Slug)
 	req := &api.CreateDeploymentRequest{Name: s.name, PlanSlug: s.plan.Slug, SourceUID: sourceUID, Port: s.port}
 	op, err := rt.API().CreateDeployment(ctx, target.workspace.Slug, req, createKey(target.workspace.UID, s.name, sourceUID+"\x00staged"))
-	spin.Stop()
 	if err != nil {
 		return err
 	}

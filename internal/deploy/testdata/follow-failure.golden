@@ -1,0 +1,55 @@
+Run run-7-abcdefg · queued · 2026-11-30 08:00 · following, Ctrl-C to stop
+  › Starting deploy
+  › Starting deploy       Waiting for a machine to start the build
+  ✓ Starting deploy       run run-7-abcdefg            4.0s
+  › Building application  Preparing uploaded source
+  › Building application  Building image
+  ✗ Building application  Building image             1m 00s
+
+  ✗ Deployment failed
+
+  Last lines of the log
+    08:00:21  #9 11.000 step output 11
+    08:00:22  #9 12.000 step output 12
+    08:00:23  #9 13.000 step output 13
+    08:00:24  #9 14.000 step output 14
+    08:00:25  #9 15.000 step output 15
+    08:00:26  #9 16.000 step output 16
+    08:00:27  #9 17.000 step output 17
+    08:00:28  #9 18.000 step output 18
+    08:00:29  #9 19.000 step output 19
+    08:00:30  #9 20.000 step output 20
+    08:00:31  #9 21.000 step output 21
+    08:00:32  #9 22.000 step output 22
+    08:00:33  #9 23.000 step output 23
+    08:00:34  #9 24.000 step output 24
+    08:00:35  #9 25.000 step output 25
+    08:00:36  #9 26.000 step output 26
+    08:00:37  #9 27.000 step output 27
+    08:00:38  #9 28.000 step output 28
+    08:00:39  #9 29.000 step output 29
+    08:00:40  #9 30.000 step output 30
+    08:00:41  #9 31.000 step output 31
+    08:00:42  #9 32.000 step output 32
+    08:00:43  #9 33.000 step output 33
+    08:00:44  #9 34.000 step output 34
+    08:00:45  #9 35.000 step output 35
+    08:00:46  #9 36.000 step output 36
+    08:00:47  #9 37.000 step output 37
+    08:00:48  #9 38.000 step output 38
+    08:00:49  #9 39.000 step output 39
+    08:00:50  #9 40.000 step output 40
+    08:00:51  #9 41.000 step output 41
+    08:00:52  #9 42.000 step output 42
+    08:00:53  #9 43.000 step output 43
+    08:00:54  #9 44.000 step output 44
+    08:00:55  #9 45.000 step output 45
+    08:00:56  #9 46.000 step output 46
+    08:00:57  #9 47.000 step output 47
+    08:00:58  #9 48.000 step output 48
+    08:00:59  #9 49.000 step output 49
+    08:01:02  #9 ERROR: process "/bin/sh -c npm ci" did not complete successfully: exit code: 1
+
+  Next steps
+    See the full log:  rumpty deploy logs my-app --run run-7-abcdefg --ws acme
+

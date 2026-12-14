@@ -195,8 +195,8 @@ func TestDeployRedeploy_followShowsProgressUnlessLogs(t *testing.T) {
 	out, errOut, err := runDeploy(t, follow, "redeploy", "my-app", "--follow")
 	require.NoError(t, err)
 	assert.Empty(t, out)
-	assert.Contains(t, errOut, "› Build completed\n")
-	assert.Contains(t, errOut, "Run 01a22b92-eff6 is ready in")
+	assert.Regexp(t, `› Building application +Build completed\n`, errOut)
+	assert.Contains(t, errOut, "✓ Deployment successful\n")
 
 	out, _, err = runDeploy(t, follow, "redeploy", "my-app", "--follow", "--logs")
 	require.NoError(t, err)

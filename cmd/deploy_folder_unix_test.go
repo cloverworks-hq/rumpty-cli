@@ -22,8 +22,6 @@ func TestDeployFolder_ctrlCWhileBuildingDetaches(t *testing.T) {
 			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
 			m.CreateDeploymentSource(gomock.Any(), "acme", gomock.Any()).Return(api.DeploymentSourceRegistration{Source: api.DeploymentSource{UID: "src-1", Status: "ready"}}, nil),
 			m.DeploySource(gomock.Any(), "acme", "dep-1", gomock.Any(), gomock.Any()).Return(api.DeploymentOperation{Run: &api.DeploymentRun{UID: "01a30000-cccc-7000"}}, nil),
-			m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{folderApp}, nil),
-			m.ListDeploymentRuns(gomock.Any(), "acme", "dep-1").Return([]api.DeploymentRun{{UID: "01a30000-cccc-7000", Status: "building"}}, nil),
 		)
 		m.StreamDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-cccc-7000", gomock.Any()).DoAndReturn(
 			func(ctx context.Context, _, _, _ string, _ func(api.DeploymentLogLine)) error {
@@ -36,4 +34,5 @@ func TestDeployFolder_ctrlCWhileBuildingDetaches(t *testing.T) {
 	}, dir)
 	requireInterrupted(t, err, "Stopped waiting. The deploy of my-app is still running.\nCheck with: rumpty deploy logs my-app -f --ws acme\n")
 	assert.NotContains(t, errOut, "Live at")
+	assert.Regexp(t, `\n  - Starting deploy +still running +[\d.]+s\n\n$`, errOut)
 }
