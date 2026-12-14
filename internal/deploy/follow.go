@@ -35,8 +35,9 @@ var finishedRunStatus = map[string]bool{"ready": true, "failed": true, "canceled
 
 // FollowRun prints a run's log as it is written and returns when the run
 // finishes, with an error if it failed or was canceled. Ctrl-C stops it
-// without an error.
-func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format term.OutputFormat) error {
+// without an error. With compact it shows the run's progress instead of its
+// log, and the end of the log if it fails.
+func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format term.OutputFormat, compact bool) error {
 	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Loading logs for "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
@@ -56,6 +57,15 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 		return err
 	}
 	printer := newLinePrinter(rt.Streams.Out, format)
+	var progress *buildProgress
+	if compact && format != term.OutputJSON {
+		logCtx := ctx
+		progress = newBuildProgress(w, deployment.Slug, func() ([]api.DeploymentLogLine, error) {
+			return rt.API().ListDeploymentRunLogs(logCtx, workspace, deployment.UID, run.UID)
+		})
+		printer = progress.printer()
+		defer progress.stop()
+	}
 	if finishedRunStatus[run.Status] {
 		lines, err := rt.API().ListDeploymentRunLogs(ctx, workspace, deployment.UID, run.UID)
 		if err != nil {
@@ -65,11 +75,19 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 		for i := range lines {
 			printer.print(lines[i])
 		}
+		if progress != nil {
+			progress.savedLog = nil
+			return progress.finish(&run)
+		}
 		return runResult(&run)
 	}
 	fmt.Fprintln(w, term.Muted(w, runSummary(&run)+" · following, Ctrl-C to stop"))
 
-	out := &lockedWriter{w: w}
+	var out io.Writer = &lockedWriter{w: w}
+	if progress != nil {
+		progress.start()
+		out = progress
+	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	streamDone := make(chan error, 1)
@@ -93,6 +111,10 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 		case err := <-streamDone:
 			streamDone <- err
 			if err != nil {
+				if progress != nil && ctx.Err() == nil {
+					progress.stop()
+					progress.hint(run.UID)
+				}
 				return finish(err)
 			}
 			return finish(nil)
@@ -110,6 +132,9 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 			}
 			if err := finish(nil); err != nil {
 				return err
+			}
+			if progress != nil {
+				return progress.finish(&current)
 			}
 			return finishRun(w, &current)
 		}
@@ -235,15 +260,27 @@ func lineKey(line *api.DeploymentLogLine) string {
 // it prints one object per line.
 type linePrinter struct {
 	mu      sync.Mutex
-	out     io.Writer
-	format  term.OutputFormat
+	write   func(*api.DeploymentLogLine)
 	seen    map[string]bool
 	order   []string
 	printed int
 }
 
 func newLinePrinter(out io.Writer, format term.OutputFormat) *linePrinter {
-	return &linePrinter{out: out, format: format, seen: map[string]bool{}}
+	return newLinePrinterFunc(func(line *api.DeploymentLogLine) {
+		if format == term.OutputJSON {
+			data, err := json.Marshal(line)
+			if err == nil {
+				fmt.Fprintln(out, string(data))
+			}
+			return
+		}
+		fmt.Fprintln(out, formatLogLine(out, line))
+	})
+}
+
+func newLinePrinterFunc(write func(*api.DeploymentLogLine)) *linePrinter {
+	return &linePrinter{write: write, seen: map[string]bool{}}
 }
 
 func (p *linePrinter) count() int {
@@ -266,12 +303,5 @@ func (p *linePrinter) print(line api.DeploymentLogLine) { //nolint:gocritic // m
 		p.order = p.order[1:]
 	}
 	p.printed++
-	if p.format == term.OutputJSON {
-		data, err := json.Marshal(line)
-		if err == nil {
-			fmt.Fprintln(p.out, string(data))
-		}
-		return
-	}
-	fmt.Fprintln(p.out, formatLogLine(p.out, &line))
+	p.write(&line)
 }

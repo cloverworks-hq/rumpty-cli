@@ -47,6 +47,7 @@ type FolderOptions struct {
 	JSON           bool
 	Detach         bool
 	IncludeSecrets bool
+	Logs           bool
 
 	toml *rumptytoml.Config
 }
@@ -213,7 +214,7 @@ func followBuild(ctx context.Context, rt *app.Runtime, opts *FolderOptions, resu
 	}
 	still := app.StillRunning{What: "The deploy of " + result.Slug + " is still running", Check: "rumpty deploy logs " + result.Slug + " -f"}
 	return rt.Wait(ctx, nil, still, func(ctx context.Context) error {
-		if err := FollowRun(ctx, followRT, result.Deployment, result.Run, term.OutputTable); err != nil {
+		if err := FollowRun(ctx, followRT, result.Deployment, result.Run, term.OutputTable, !opts.Logs && !opts.JSON); err != nil {
 			return err
 		}
 		return ctx.Err()

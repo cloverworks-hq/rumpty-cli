@@ -181,3 +181,30 @@ func TestDeployRedeployAndRestart(t *testing.T) {
 	}, "restart", "my-app")
 	require.ErrorContains(t, err, "deployment is not running")
 }
+
+func TestDeployRedeploy_followShowsProgressUnlessLogs(t *testing.T) {
+	follow := func(m *mocks.MockClientAPIMockRecorder) {
+		m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{repoApp}, nil).Times(2)
+		m.Redeploy(gomock.Any(), "acme", "dep-1", gomock.Any()).Return(api.DeploymentOperation{Run: &api.DeploymentRun{UID: "01a22b92-eff6-7000"}}, nil)
+		m.ListDeploymentRuns(gomock.Any(), "acme", "dep-1").Return([]api.DeploymentRun{{UID: "01a22b92-eff6-7000", Status: "ready"}}, nil)
+		m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a22b92-eff6-7000").Return([]api.DeploymentLogLine{
+			{UID: "1", Stream: "stdout", Message: "#6 sha256:abc 13.63MB / 235.31MB"},
+			{UID: "2", Stream: "progress", Message: "Build completed."},
+		}, nil)
+	}
+	out, errOut, err := runDeploy(t, follow, "redeploy", "my-app", "--follow")
+	require.NoError(t, err)
+	assert.Empty(t, out)
+	assert.Contains(t, errOut, "› Build completed\n")
+	assert.Contains(t, errOut, "Run 01a22b92-eff6 is ready in")
+
+	out, _, err = runDeploy(t, follow, "redeploy", "my-app", "--follow", "--logs")
+	require.NoError(t, err)
+	assert.Equal(t, "#6 sha256:abc 13.63MB / 235.31MB\nBuild completed.\n", out)
+
+	_, _, err = runDeploy(t, nil, "redeploy", "my-app", "--logs")
+	require.ErrorContains(t, err, "--logs needs --follow")
+	assert.True(t, config.IsUsageError(err))
+	_, _, err = runDeploy(t, nil, "rollback", "my-app", "--run", "01a17806-c", "--logs")
+	require.ErrorContains(t, err, "--logs needs --follow")
+}

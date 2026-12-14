@@ -110,13 +110,19 @@ func TestDeployFolder_firstRunCreatesLinksAndFollows(t *testing.T) {
 				Return(api.DeploymentOperation{Deployment: &folderApp, Run: &api.DeploymentRun{UID: "01a30000-aaaa-7000", Status: "queued"}}, nil),
 			m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{folderApp}, nil),
 			m.ListDeploymentRuns(gomock.Any(), "acme", "dep-1").Return([]api.DeploymentRun{{UID: "01a30000-aaaa-7000", Status: "ready"}}, nil),
-			m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-aaaa-7000").Return([]api.DeploymentLogLine{{Message: "Build completed."}}, nil),
+			m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-aaaa-7000").Return([]api.DeploymentLogLine{
+				{UID: "l1", Stream: "stdout", Message: "$ buildctl build --local context=/workspace/run/source"},
+				{UID: "l2", Stream: "progress", Message: "Build completed."},
+			}, nil),
 			m.GetDeploymentRun(gomock.Any(), "acme", "dep-1", "01a30000-aaaa-7000").Return(api.DeploymentRun{UID: "01a30000-aaaa-7000", Status: "ready"}, nil),
 			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(api.Deployment{UID: "dep-1", PublicURL: "https://my-app.example.app"}, nil),
 		)
 	}, dir, "--plan", "deploy-free")
 	require.NoError(t, err)
-	assert.Contains(t, out, "Build completed.")
+	assert.Empty(t, out)
+	assert.Contains(t, errOut, "› Build completed\n")
+	assert.NotContains(t, errOut, "buildctl")
+	assert.Contains(t, errOut, "Run 01a30000-aaaa is ready in")
 	assert.Contains(t, errOut, "Packed 3 files")
 	assert.Contains(t, errOut, "Uploaded")
 	assert.Contains(t, errOut, "Linked this folder to my-app in .rumpty/project.json")
@@ -155,6 +161,38 @@ func TestDeployFolder_linkedFolderReusesTheUploadAndDetaches(t *testing.T) {
 	assert.Len(t, src["sha256"], 64)
 	assert.Contains(t, errOut, "Already uploaded")
 	assert.NotContains(t, errOut, "Linked this folder")
+}
+
+func TestDeployFolder_logsStreamsTheFullBuildLog(t *testing.T) {
+	dir := appFolder(t, map[string]string{"index.js": "x"})
+	linkFolder(t, dir)
+	out, errOut, err := runDeployFolder(t, func(m *mocks.MockClientAPIMockRecorder) {
+		gomock.InOrder(
+			m.ListWorkspaces(gomock.Any()).Return(folderWorkspaces, nil),
+			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
+			m.CreateDeploymentSource(gomock.Any(), "acme", gomock.Any()).Return(api.DeploymentSourceRegistration{Source: api.DeploymentSource{UID: "src-1", Status: "ready"}}, nil),
+			m.DeploySource(gomock.Any(), "acme", "dep-1", gomock.Any(), gomock.Any()).Return(api.DeploymentOperation{Run: &api.DeploymentRun{UID: "01a30000-dddd-7000"}}, nil),
+			m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{folderApp}, nil),
+			m.ListDeploymentRuns(gomock.Any(), "acme", "dep-1").Return([]api.DeploymentRun{{UID: "01a30000-dddd-7000", Status: "ready"}}, nil),
+			m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-dddd-7000").Return([]api.DeploymentLogLine{
+				{UID: "l1", Stream: "stdout", Message: "$ buildctl build --local context=/workspace/run/source"},
+				{UID: "l2", Stream: "progress", Message: "Build completed."},
+			}, nil),
+			m.GetDeploymentRun(gomock.Any(), "acme", "dep-1", "01a30000-dddd-7000").Return(api.DeploymentRun{UID: "01a30000-dddd-7000", Status: "ready"}, nil),
+			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
+		)
+	}, dir, "--logs")
+	require.NoError(t, err)
+	assert.Equal(t, "$ buildctl build --local context=/workspace/run/source\nBuild completed.\n", out)
+	assert.NotContains(t, errOut, "is ready in")
+	assert.Contains(t, errOut, "Live at https://my-app.example.app")
+}
+
+func TestDeployFolder_logsCantBeCombinedWithDetach(t *testing.T) {
+	dir := appFolder(t, map[string]string{"index.js": "x"})
+	_, _, err := runDeployFolder(t, nil, dir, "--logs", "--detach")
+	require.ErrorContains(t, err, "--logs and --detach can't be combined")
+	assert.True(t, config.IsUsageError(err))
 }
 
 func TestDeployFolder_noTerminalWithoutPlanFailsBeforeUploading(t *testing.T) {
