@@ -33,6 +33,7 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 		Example: `  rumpty deploy
   rumpty deploy ./api --name api --plan deploy-tiny --port 3000
   rumpty deploy --dry-run
+  rumpty deploy --logs
   rumpty deploy diff
   rumpty deploy --yes --json
   rumpty deploy ls
@@ -40,6 +41,9 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
   rumpty deploy rm my-app`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if opts.Logs && opts.Detach {
+				return config.NewUsageError("--logs and --detach can't be combined")
+			}
 			path, err := deployFolderArg(cmd, args)
 			if err != nil {
 				return err
@@ -57,8 +61,9 @@ A folder named like a subcommand, such as logs, is deployed with ./logs.`,
 	f.BoolVarP(&opts.Yes, "yes", "y", false, "Accept the defaults instead of asking")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "List the files that would be uploaded and what rumpty.toml would change, without uploading or changing anything")
 	f.BoolVar(&opts.JSON, "json", false, "Print the result as JSON")
-	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of streaming the build")
+	f.BoolVar(&opts.Detach, "detach", false, "Return once the deploy has started instead of following the build")
 	f.BoolVar(&opts.IncludeSecrets, "include-secrets", false, "Upload files that look like secrets")
+	f.BoolVar(&opts.Logs, "logs", false, "Stream the full build log instead of the build's progress")
 	cmd.AddCommand(newDeployDiffCmd(rt), newDeployLsCmd(rt), newDeployGetCmd(rt), newDeployRunsCmd(rt), newDeployLogsCmd(rt), newDeployEnvCmd(rt), newDeployRedeployCmd(rt), newDeployRollbackCmd(rt), newDeployRestartCmd(rt), newDeployDeleteCmd(rt))
 	return cmd
 }
@@ -202,7 +207,7 @@ The deployment can be given by name, slug or uid.`,
 			if appOutput {
 				err = deploy.FollowApp(ctx, rt, args[0], format)
 			} else {
-				err = deploy.FollowRun(ctx, rt, args[0], run, format)
+				err = deploy.FollowRun(ctx, rt, args[0], run, format, false)
 			}
 			if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 				return nil
@@ -344,32 +349,37 @@ func newDeployEnvUnsetCmd(rt *app.Runtime) *cobra.Command {
 
 func newDeployRedeployCmd(rt *app.Runtime) *cobra.Command {
 	var output string
-	var follow bool
+	var follow, logs bool
 	cmd := &cobra.Command{
 		Use:   "redeploy <deployment>",
 		Short: "Rebuild and deploy a deployment's branch",
-		Long:  "Rebuild and deploy a deployment's branch, picking up any saved environment changes. --follow streams the build and exits 1 if it fails.",
+		Long:  "Rebuild and deploy a deployment's branch, picking up any saved environment changes. --follow shows the build's progress and exits 1 if it fails; add --logs for the full build log.",
 		Example: `  rumpty deploy redeploy my-app
-  rumpty deploy redeploy my-app --follow`,
+  rumpty deploy redeploy my-app --follow
+  rumpty deploy redeploy my-app --follow --logs`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(output)
 			if err != nil {
 				return err
 			}
+			if logs && !follow {
+				return config.NewUsageError("--logs needs --follow")
+			}
 			if err := rt.Config.ValidateForSSH(); err != nil {
 				return config.NewUsageError("%v", err)
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			err = deploy.Redeploy(ctx, rt, args[0], follow, format)
+			err = deploy.Redeploy(ctx, rt, args[0], follow, logs, format)
 			if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 				return nil
 			}
 			return err
 		},
 	}
-	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream the build until it finishes")
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Show the build's progress until it finishes")
+	cmd.Flags().BoolVar(&logs, "logs", false, "With --follow, stream the full build log instead")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
@@ -391,7 +401,7 @@ func newDeployRestartCmd(rt *app.Runtime) *cobra.Command {
 
 func newDeployRollbackCmd(rt *app.Runtime) *cobra.Command {
 	var output, run string
-	var yes, follow bool
+	var yes, follow, logs bool
 	cmd := &cobra.Command{
 		Use:   "rollback <deployment> --run <id>",
 		Short: "Deploy an earlier run again, without rebuilding",
@@ -410,17 +420,21 @@ Runs whose image has been cleaned up can't be rolled back to.`,
 			if strings.TrimSpace(run) == "" {
 				return config.NewUsageError("--run is required; see `rumpty deploy runs %s`", args[0])
 			}
+			if logs && !follow {
+				return config.NewUsageError("--logs needs --follow")
+			}
 			if err := rt.Config.ValidateForSSH(); err != nil {
 				return config.NewUsageError("%v", err)
 			}
 			// Ctrl-C at the prompt exits as usual; Rollback catches it only
 			// while following the deploy.
-			return deploy.Rollback(cmd.Context(), rt, args[0], run, yes, follow, format)
+			return deploy.Rollback(cmd.Context(), rt, args[0], run, yes, follow, logs, format)
 		},
 	}
 	cmd.Flags().StringVar(&run, "run", "", "Run to go back to, from `rumpty deploy runs` (its id or first 8+ characters)")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip the confirmation prompt")
-	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Stream the deploy until it finishes")
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "Show the deploy's progress until it finishes")
+	cmd.Flags().BoolVar(&logs, "logs", false, "With --follow, stream the full deploy log instead")
 	addOutputFlag(cmd, &output)
 	return cmd
 }

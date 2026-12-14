@@ -14,9 +14,9 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
-// Redeploy rebuilds and deploys a deployment's branch. With follow it streams
-// the new run's log until it finishes.
-func Redeploy(ctx context.Context, rt *app.Runtime, ref string, follow bool, format term.OutputFormat) error {
+// Redeploy rebuilds and deploys a deployment's branch. With follow it shows
+// the new run's progress until it finishes, or its whole log with fullLog.
+func Redeploy(ctx context.Context, rt *app.Runtime, ref string, follow, fullLog bool, format term.OutputFormat) error {
 	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Starting a deploy of "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
@@ -38,7 +38,7 @@ func Redeploy(ctx context.Context, rt *app.Runtime, ref string, follow bool, for
 	if op.Run != nil {
 		run = op.Run.UID
 	}
-	return FollowRun(ctx, rt, deployment.UID, run, format)
+	return FollowRun(ctx, rt, deployment.UID, run, format, !fullLog)
 }
 
 // Restart restarts the running app without rebuilding it.
@@ -62,7 +62,7 @@ func Restart(ctx context.Context, rt *app.Runtime, ref string) error {
 
 // Rollback deploys an earlier run's image again without rebuilding. It asks
 // for confirmation unless yes is set, and refuses without a terminal.
-func Rollback(ctx context.Context, rt *app.Runtime, ref, runRef string, yes, follow bool, format term.OutputFormat) error {
+func Rollback(ctx context.Context, rt *app.Runtime, ref, runRef string, yes, follow, fullLog bool, format term.OutputFormat) error {
 	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Finding "+strings.TrimSpace(ref))
 	deployment, err := Find(ctx, rt, ref)
@@ -114,7 +114,7 @@ func Rollback(ctx context.Context, rt *app.Runtime, ref, runRef string, yes, fol
 	}
 	followCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err = FollowRun(followCtx, rt, deployment.UID, run, format)
+	err = FollowRun(followCtx, rt, deployment.UID, run, format, !fullLog)
 	if followCtx.Err() != nil && errors.Is(err, context.Canceled) {
 		return nil
 	}
