@@ -107,12 +107,10 @@ func TestDeployFolder_firstRunCreatesLinksAndFollows(t *testing.T) {
 			}),
 			m.CompleteDeploymentSource(gomock.Any(), "acme", "src-1").Return(api.DeploymentSource{UID: "src-1", Status: "ready"}, nil),
 			m.CreateDeployment(gomock.Any(), "acme", &api.CreateDeploymentRequest{Name: "my-app", PlanSlug: "deploy-free", SourceUID: "src-1", Port: 3000, DeployNow: true}, gomock.Any()).
-				Return(api.DeploymentOperation{Deployment: &folderApp, Run: &api.DeploymentRun{UID: "01a30000-aaaa-7000", Status: "queued"}}, nil),
-			m.ListDeployments(gomock.Any(), "acme").Return([]api.Deployment{folderApp}, nil),
-			m.ListDeploymentRuns(gomock.Any(), "acme", "dep-1").Return([]api.DeploymentRun{{UID: "01a30000-aaaa-7000", Status: "ready"}}, nil),
+				Return(api.DeploymentOperation{Deployment: &folderApp, Run: &api.DeploymentRun{UID: "01a30000-aaaa-7000", Status: "ready"}}, nil),
 			m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-aaaa-7000").Return([]api.DeploymentLogLine{
-				{UID: "l1", Stream: "stdout", Message: "$ buildctl build --local context=/workspace/run/source"},
-				{UID: "l2", Stream: "progress", Message: "Build completed."},
+				{UID: "l1", Step: "building", Stream: "stdout", Message: "$ buildctl build --local context=/workspace/run/source"},
+				{UID: "l2", Step: "complete", Stream: "progress", Message: "Build completed."},
 			}, nil),
 			m.GetDeploymentRun(gomock.Any(), "acme", "dep-1", "01a30000-aaaa-7000").Return(api.DeploymentRun{UID: "01a30000-aaaa-7000", Status: "ready"}, nil),
 			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(api.Deployment{UID: "dep-1", PublicURL: "https://my-app.example.app"}, nil),
@@ -120,14 +118,17 @@ func TestDeployFolder_firstRunCreatesLinksAndFollows(t *testing.T) {
 	}, dir, "--plan", "deploy-free")
 	require.NoError(t, err)
 	assert.Empty(t, out)
-	assert.Contains(t, errOut, "› Build completed\n")
 	assert.NotContains(t, errOut, "buildctl")
-	assert.Contains(t, errOut, "Run 01a30000-aaaa is ready in")
-	assert.Contains(t, errOut, "Packed 3 files")
-	assert.Contains(t, errOut, "Uploaded")
+	assert.Contains(t, errOut, "Deploying my-app to acme\n")
+	assert.Regexp(t, `✓ Preparing source +3 files · \d+ B `, errOut)
+	assert.Regexp(t, `✓ Uploading source +\d+ B `, errOut)
+	assert.Regexp(t, `✓ Creating app +deploy-free `, errOut)
 	assert.Contains(t, errOut, "Linked this folder to my-app in .rumpty/project.json")
-	assert.Contains(t, errOut, "Deploying my-app (run 01a30000-aaaa)")
-	assert.Contains(t, errOut, "Live at https://my-app.example.app")
+	assert.Regexp(t, `✓ Starting deploy +run 01a30000-aaaa `, errOut)
+	assert.Regexp(t, `› Building application +Build completed\n`, errOut)
+	assert.Regexp(t, `✓ Building application +[\d.]+s\n`, errOut)
+	assert.Contains(t, errOut, "✓ Deployment successful in ")
+	assert.Contains(t, errOut, "  Live at https://my-app.example.app\n")
 
 	data, err := os.ReadFile(filepath.Join(dir, ".rumpty", "project.json"))
 	require.NoError(t, err)
@@ -159,7 +160,9 @@ func TestDeployFolder_linkedFolderReusesTheUploadAndDetaches(t *testing.T) {
 	assert.Equal(t, "src-9", src["uid"])
 	assert.Equal(t, true, src["reused"])
 	assert.Len(t, src["sha256"], 64)
-	assert.Contains(t, errOut, "Already uploaded")
+	assert.Regexp(t, `✓ Uploading source +cache hit `, errOut)
+	assert.Regexp(t, `✓ Starting deploy +run 01a30000-bbbb `, errOut)
+	assert.Contains(t, errOut, "Watch it with: rumpty deploy logs my-app -f\n")
 	assert.NotContains(t, errOut, "Linked this folder")
 }
 
@@ -259,4 +262,33 @@ func TestDeployFolder_rejectsAnInvalidPortBeforeReading(t *testing.T) {
 	require.ErrorContains(t, err, "--port must be between 1 and 65535")
 	assert.True(t, config.IsUsageError(err))
 	assert.NotContains(t, errOut, "Reading")
+}
+
+func TestDeployFolder_failedBuildShowsTheFailureAndNextSteps(t *testing.T) {
+	dir := appFolder(t, map[string]string{"index.js": "x"})
+	linkFolder(t, dir)
+	failed := api.DeploymentRun{UID: "01a30000-eeee-7000", Status: "failed", LastFailure: "npm run build exited 1", CreatedAt: "2026-12-14T18:00:00Z", FinishedAt: "2026-12-14T18:01:30Z"}
+	out, errOut, err := runDeployFolder(t, func(m *mocks.MockClientAPIMockRecorder) {
+		gomock.InOrder(
+			m.ListWorkspaces(gomock.Any()).Return(folderWorkspaces, nil),
+			m.GetDeployment(gomock.Any(), "acme", "dep-1").Return(folderApp, nil),
+			m.CreateDeploymentSource(gomock.Any(), "acme", gomock.Any()).Return(api.DeploymentSourceRegistration{Source: api.DeploymentSource{UID: "src-1", Status: "ready"}}, nil),
+			m.DeploySource(gomock.Any(), "acme", "dep-1", gomock.Any(), gomock.Any()).Return(api.DeploymentOperation{Run: &failed}, nil),
+			m.ListDeploymentRunLogs(gomock.Any(), "acme", "dep-1", "01a30000-eeee-7000").Return([]api.DeploymentLogLine{
+				{UID: "1", Step: "cloning", Stream: "progress", Message: "Preparing uploaded source.", OccurredAt: "2026-12-14T18:00:05Z"},
+				{UID: "2", Step: "building", Stream: "progress", Message: "Building image.", OccurredAt: "2026-12-14T18:00:10Z"},
+				{UID: "3", Step: "building", Stream: "stdout", Message: "#9 0.93 Error: missing config: API_URL", OccurredAt: "2026-12-14T18:01:20Z"},
+			}, nil),
+			m.GetDeploymentRun(gomock.Any(), "acme", "dep-1", "01a30000-eeee-7000").Return(failed, nil),
+		)
+	}, dir)
+	require.EqualError(t, err, "run 01a30000-eeee failed: npm run build exited 1")
+	assert.Empty(t, out)
+	assert.Regexp(t, `✓ Starting deploy +run 01a30000-eeee +5\.0s\n`, errOut)
+	assert.Regexp(t, `✗ Building application +Building image +1m 25s\n`, errOut)
+	assert.Contains(t, errOut, "\n  ✗ Deployment failed\n")
+	assert.Contains(t, errOut, "Error: missing config: API_URL\n")
+	assert.Contains(t, errOut, "See the full log:               rumpty deploy logs my-app --run 01a30000-eeee --ws acme\n")
+	assert.Contains(t, errOut, "Stream the full log next time:  run the same command with --logs\n")
+	assert.NotContains(t, errOut, "Live at")
 }

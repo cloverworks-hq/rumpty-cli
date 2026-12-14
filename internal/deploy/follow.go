@@ -35,59 +35,71 @@ var finishedRunStatus = map[string]bool{"ready": true, "failed": true, "canceled
 
 // FollowRun prints a run's log as it is written and returns when the run
 // finishes, with an error if it failed or was canceled. Ctrl-C stops it
-// without an error. With compact it shows the run's progress instead of its
-// log, and the end of the log if it fails.
+// without an error. With compact it shows the run's progress as a list of
+// stages instead of its log, and the end of the log if it fails.
 func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format term.OutputFormat, compact bool) error {
 	w := rt.ErrOut()
 	spin := term.StartLoading(w, "Loading logs for "+strings.TrimSpace(ref))
-	deployment, err := Find(ctx, rt, ref)
-	if err != nil {
-		spin.Stop()
-		return err
-	}
-	workspace := strings.TrimSpace(rt.Config.Workspace)
-	runs, err := rt.API().ListDeploymentRuns(ctx, workspace, deployment.UID)
-	if err != nil {
-		spin.Stop()
-		return err
-	}
-	run, err := pickRun(runs, runRef, deployment.Slug)
+	deployment, run, err := findRun(ctx, rt, ref, runRef)
 	spin.Stop()
 	if err != nil {
 		return err
 	}
-	printer := newLinePrinter(rt.Streams.Out, format)
+	if finishedRunStatus[run.Status] {
+		fmt.Fprintln(w, term.Muted(w, runSummary(&run)))
+	} else {
+		fmt.Fprintln(w, term.Muted(w, runSummary(&run)+" · following, Ctrl-C to stop"))
+	}
 	var progress *buildProgress
 	if compact && format != term.OutputJSON {
+		progress = newBuildProgress(term.NewTasks(w, stepLabelWidth), deployment.Slug, strings.TrimSpace(rt.Config.Workspace))
+	}
+	return followRun(ctx, rt, &deployment, &run, format, progress)
+}
+
+func findRun(ctx context.Context, rt *app.Runtime, ref, runRef string) (api.Deployment, api.DeploymentRun, error) {
+	deployment, err := Find(ctx, rt, ref)
+	if err != nil {
+		return api.Deployment{}, api.DeploymentRun{}, err
+	}
+	runs, err := rt.API().ListDeploymentRuns(ctx, strings.TrimSpace(rt.Config.Workspace), deployment.UID)
+	if err != nil {
+		return api.Deployment{}, api.DeploymentRun{}, err
+	}
+	run, err := pickRun(runs, runRef, deployment.Slug)
+	return deployment, run, err
+}
+
+func followRun(ctx context.Context, rt *app.Runtime, deployment *api.Deployment, run *api.DeploymentRun, format term.OutputFormat, progress *buildProgress) error {
+	w := rt.ErrOut()
+	workspace := strings.TrimSpace(rt.Config.Workspace)
+	printer := newLinePrinter(rt.Streams.Out, format)
+	var out io.Writer = &lockedWriter{w: w}
+	if progress != nil {
 		logCtx := ctx
-		progress = newBuildProgress(w, deployment.Slug, func() ([]api.DeploymentLogLine, error) {
+		progress.savedLog = func() ([]api.DeploymentLogLine, error) {
 			return rt.API().ListDeploymentRunLogs(logCtx, workspace, deployment.UID, run.UID)
-		})
+		}
 		printer = progress.printer()
-		defer progress.stop()
+		progress.begin(run)
+		out = progress.steps
+		defer progress.close()
 	}
 	if finishedRunStatus[run.Status] {
 		lines, err := rt.API().ListDeploymentRunLogs(ctx, workspace, deployment.UID, run.UID)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintln(w, term.Muted(w, runSummary(&run)))
 		for i := range lines {
 			printer.print(lines[i])
 		}
 		if progress != nil {
 			progress.savedLog = nil
-			return progress.finish(&run)
+			return progress.finish(run)
 		}
-		return runResult(&run)
+		return runResult(run)
 	}
-	fmt.Fprintln(w, term.Muted(w, runSummary(&run)+" · following, Ctrl-C to stop"))
 
-	var out io.Writer = &lockedWriter{w: w}
-	if progress != nil {
-		progress.start()
-		out = progress
-	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	streamDone := make(chan error, 1)
@@ -101,29 +113,49 @@ func FollowRun(ctx context.Context, rt *app.Runtime, ref, runRef string, format 
 		<-streamDone
 		return err
 	}
+	interrupted := func() error {
+		err := finish(nil)
+		if progress != nil {
+			progress.interrupt()
+		}
+		return err
+	}
 
 	ticker := time.NewTicker(followPollInterval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return finish(nil)
+			return interrupted()
 		case err := <-streamDone:
 			streamDone <- err
-			if err != nil {
-				if progress != nil && ctx.Err() == nil {
-					progress.stop()
-					progress.hint(run.UID)
-				}
-				return finish(err)
+			if err == nil {
+				return interrupted()
 			}
-			return finish(nil)
+			if progress != nil && ctx.Err() == nil {
+				if isClientError(err) {
+					progress.abort()
+				} else {
+					progress.lost()
+				}
+			}
+			return finish(err)
 		case <-ticker.C:
 			current, err := rt.API().GetDeploymentRun(ctx, workspace, deployment.UID, run.UID)
 			if isClientError(err) {
-				return finish(err)
+				err = finish(err)
+				if progress != nil {
+					progress.abort()
+				}
+				return err
 			}
-			if err != nil || !finishedRunStatus[current.Status] {
+			if err != nil {
+				continue
+			}
+			if !finishedRunStatus[current.Status] {
+				if progress != nil {
+					progress.status(&current)
+				}
 				continue
 			}
 			select {

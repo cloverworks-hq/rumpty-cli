@@ -192,10 +192,7 @@ func applyToml(ctx context.Context, rt *app.Runtime, workspace string, deploymen
 	}
 	applied.Settings = requestFields(req)
 	if len(applied.Settings) > 0 {
-		spin := term.StartSpinner(w, "Applying rumpty.toml to "+deployment.Slug)
-		_, err := rt.API().UpdateDeployment(ctx, workspace, deployment.UID, req)
-		spin.Stop()
-		if err != nil {
+		if _, err := rt.API().UpdateDeployment(ctx, workspace, deployment.UID, req); err != nil {
 			return nil, tomlRefused(err, strings.Join(applied.Settings, ", "), nil)
 		}
 	}
@@ -204,7 +201,6 @@ func applyToml(ctx context.Context, rt *app.Runtime, workspace string, deploymen
 		return nil, tomlRefused(err, "env."+failed, append(slices.Clone(applied.Settings), set...))
 	}
 	applied.Env = append(applied.Env, set...)
-	fmt.Fprintln(w, term.Success(w, "Applied rumpty.toml: "+tomlSummary(applied)))
 	return applied, nil
 }
 

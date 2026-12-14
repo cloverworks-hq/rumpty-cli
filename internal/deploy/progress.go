@@ -2,7 +2,6 @@ package deploy
 
 import (
 	"fmt"
-	"io"
 	"regexp"
 	"strings"
 	"sync"
@@ -14,39 +13,93 @@ import (
 
 const failureTailLines = 40
 
+const (
+	stepLabelWidth = 20
+	labelPrepare   = "Preparing source"
+	labelUpload    = "Uploading source"
+	labelCreate    = "Creating app"
+	labelToml      = "Applying rumpty.toml"
+	labelStart     = "Starting deploy"
+	labelBuild     = "Building application"
+	labelRelease   = "Starting application"
+)
+
 var (
 	buildKitLine    = regexp.MustCompile(`^#\d+ `)
 	buildKitOutput  = regexp.MustCompile(`^#\d+ \d+\.\d+ `)
 	errorishMessage = regexp.MustCompile(`(?i)error|fail|denied|not found|could not|cannot|unable|invalid|missing|exit code`)
 )
 
-type buildProgress struct {
-	w        io.Writer
-	slug     string
-	started  time.Time
-	savedLog func() ([]api.DeploymentLogLine, error)
+type runStage int
 
-	mu     sync.Mutex
-	spin   *term.Spinner
-	phase  string
-	phases map[string]bool
-	tail   []api.DeploymentLogLine
+const (
+	stageNone runStage = iota
+	stageStart
+	stageBuild
+	stageRelease
+)
+
+var stageLabels = map[runStage]string{
+	stageStart:   labelStart,
+	stageBuild:   labelBuild,
+	stageRelease: labelRelease,
 }
 
-func newBuildProgress(w io.Writer, slug string, savedLog func() ([]api.DeploymentLogLine, error)) *buildProgress {
-	return &buildProgress{w: w, slug: slug, started: time.Now(), savedLog: savedLog, phases: map[string]bool{}}
+var stepStages = map[string]runStage{
+	"queued":                      stageStart,
+	"waiting_for_machine":         stageStart,
+	"preparing_build":             stageStart,
+	"preparing_build_environment": stageStart,
+	"cloning":                     stageBuild,
+	"detecting":                   stageBuild,
+	"building":                    stageBuild,
+	"pushing":                     stageBuild,
+	"complete":                    stageBuild,
+	"checking_image":              stageRelease,
+}
+
+var statusStages = map[string]runStage{
+	"deploying": stageRelease,
+}
+
+type buildProgress struct {
+	steps     *term.Tasks
+	slug      string
+	workspace string
+	retry     string
+	since     time.Time
+	savedLog  func() ([]api.DeploymentLogLine, error)
+
+	mu       sync.Mutex
+	run      string
+	stage    runStage
+	stageAt  time.Time
+	detail   string
+	progress bool
+	phases   map[string]bool
+	tail     []api.DeploymentLogLine
+}
+
+func newBuildProgress(steps *term.Tasks, slug, workspace string) *buildProgress {
+	return &buildProgress{steps: steps, slug: slug, workspace: workspace, phases: map[string]bool{}}
 }
 
 func (b *buildProgress) printer() *linePrinter {
 	return newLinePrinterFunc(b.add)
 }
 
-func (b *buildProgress) start() {
-	if term.IsInteractive(b.w) {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		b.setPhase("Waiting for the build to start")
+func (b *buildProgress) begin(run *api.DeploymentRun) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.run = run.UID
+	if b.stage != stageNone {
+		return
 	}
+	b.stage, b.stageAt = stageStart, parseTime(run.CreatedAt)
+	if !b.steps.Running() {
+		b.steps.Start(labelStart, "")
+	}
+	b.advance(statusStages[run.Status], time.Time{}, "")
 }
 
 func (b *buildProgress) add(line *api.DeploymentLogLine) {
@@ -56,18 +109,68 @@ func (b *buildProgress) add(line *api.DeploymentLogLine) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	st, known := stepStages[line.Step]
 	if line.Stream == "progress" {
+		b.progress = true
 		phase := strings.TrimSuffix(msg, ".")
-		if !b.phases[phase] {
-			b.phases[phase] = true
-			b.setPhase(phase)
+		seen := b.phases[phase]
+		b.phases[phase] = true
+		if known && st > b.stage {
+			b.advance(st, parseTime(line.OccurredAt), phase)
+			return
+		}
+		if !seen && (!known || st == b.stage) {
+			b.detail = phase
+			b.steps.Detail(phase)
 		}
 		return
 	}
-	if len(b.phases) == 0 && b.phase != "Building" {
-		b.setPhase("Building")
+	switch {
+	case known:
+		b.advance(st, parseTime(line.OccurredAt), "")
+	case !b.progress:
+		b.advance(stageBuild, parseTime(line.OccurredAt), "")
 	}
 	b.tail = b.keep(b.tail, line)
+}
+
+func (b *buildProgress) status(run *api.DeploymentRun) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.advance(statusStages[run.Status], time.Time{}, "")
+}
+
+func (b *buildProgress) advance(st runStage, at time.Time, detail string) {
+	if st <= b.stage {
+		return
+	}
+	if b.stage != stageNone {
+		b.steps.Finish(term.TaskDone, b.doneDetail(), since(b.stageAt, at))
+	}
+	b.steps.Start(stageLabels[st], detail)
+	b.stage, b.stageAt, b.detail = st, at, detail
+}
+
+func (b *buildProgress) doneDetail() string {
+	if b.stage == stageStart {
+		return runDetail(b.run)
+	}
+	return ""
+}
+
+func since(start, end time.Time) time.Duration {
+	if start.IsZero() || end.IsZero() || end.Before(start) {
+		return 0
+	}
+	return max(end.Sub(start), time.Nanosecond)
+}
+
+func parseTime(value string) time.Time {
+	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 func (b *buildProgress) keep(tail []api.DeploymentLogLine, line *api.DeploymentLogLine) []api.DeploymentLogLine {
@@ -85,54 +188,83 @@ func (b *buildProgress) keep(tail []api.DeploymentLogLine, line *api.DeploymentL
 	return tail
 }
 
-func (b *buildProgress) setPhase(phase string) {
-	b.phase = phase
-	if b.spin == nil {
-		b.spin = term.StartSpinner(b.w, phase)
-		return
-	}
-	b.spin.Update(phase)
+func (b *buildProgress) close() {
+	b.steps.Close()
 }
 
-func (b *buildProgress) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.spin == nil || !term.IsInteractive(b.w) {
-		return b.w.Write(p)
-	}
-	b.spin.Stop()
-	n, err := b.w.Write(p)
-	b.spin = term.StartSpinner(b.w, b.phase)
-	return n, err
+func (b *buildProgress) interrupt() {
+	b.steps.Finish(term.TaskStopped, "still running", 0)
+	b.steps.Close()
+	fmt.Fprintln(b.steps)
 }
 
-func (b *buildProgress) stop() {
+func (b *buildProgress) abort() {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.spin.Stop()
+	detail := b.detail
+	b.mu.Unlock()
+	b.steps.Finish(term.TaskFailed, detail, 0)
+	b.steps.Close()
+}
+
+func (b *buildProgress) lost() {
+	b.steps.Finish(term.TaskStopped, "lost the log stream", 0)
+	b.steps.Close()
+	b.nextSteps(false)
 }
 
 func (b *buildProgress) finish(run *api.DeploymentRun) error {
-	b.stop()
-	w := b.w
+	b.mu.Lock()
+	took := since(b.stageAt, parseTime(run.FinishedAt))
+	detail, done := b.detail, b.doneDetail()
+	b.mu.Unlock()
+	w := b.steps
 	err := runResult(run)
 	if err == nil {
-		fmt.Fprintln(w, term.Success(w, "Run "+shortID(run.UID)+" is "+run.Status+" in "+term.Elapsed(b.took(run))))
+		b.steps.Finish(term.TaskDone, done, took)
+		b.steps.Close()
+		summary := "Deployment successful"
+		if total := b.took(run); total > 0 {
+			summary += " in " + term.Duration(total)
+		}
+		b.steps.Result(term.TaskDone, summary)
 		return nil
 	}
-	tail := b.failureTail()
-	if len(tail) > 0 {
-		fmt.Fprintln(w, term.Muted(w, "Last lines of the log:"))
+	headline, result := "Deployment failed", term.TaskFailed
+	if run.Status == "canceled" {
+		headline, result = "Deployment canceled", term.TaskStopped
+	}
+	b.steps.Finish(result, detail, took)
+	b.steps.Close()
+	b.steps.Result(result, headline)
+	if tail := b.failureTail(); len(tail) > 0 {
+		fmt.Fprintf(w, "\n  %s\n", term.Bold(w, "Last lines of the log"))
 		for i := range tail {
-			fmt.Fprintln(w, formatLogLine(w, &tail[i]))
+			fmt.Fprintln(w, "    "+formatLogLine(w, &tail[i]))
 		}
 	}
-	b.hint(run.UID)
+	b.nextSteps(true)
+	fmt.Fprintln(w)
 	return err
 }
 
-func (b *buildProgress) hint(runUID string) {
-	fmt.Fprintln(b.w, term.Muted(b.w, "Full log: rumpty deploy logs "+b.slug+" --run "+shortID(runUID)))
+func (b *buildProgress) nextSteps(failed bool) {
+	w := b.steps
+	logs := "rumpty deploy logs " + b.slug + " --run " + shortID(b.run)
+	if b.workspace != "" {
+		logs += " --ws " + b.workspace
+	}
+	rows := [][2]string{{"See the full log:", logs}}
+	if failed && b.retry != "" {
+		rows = append(rows, [2]string{"Stream the full log next time:", b.retry})
+	}
+	width := 0
+	for _, r := range rows {
+		width = max(width, len(r[0]))
+	}
+	fmt.Fprintf(w, "\n  %s\n", term.Bold(w, "Next steps"))
+	for _, r := range rows {
+		fmt.Fprintf(w, "    %s  %s\n", term.Muted(w, r[0]+strings.Repeat(" ", width-len(r[0]))), r[1])
+	}
 }
 
 func (b *buildProgress) failureTail() []api.DeploymentLogLine {
@@ -153,12 +285,10 @@ func (b *buildProgress) failureTail() []api.DeploymentLogLine {
 }
 
 func (b *buildProgress) took(run *api.DeploymentRun) time.Duration {
-	created, err1 := time.Parse(time.RFC3339Nano, strings.TrimSpace(run.CreatedAt))
-	finished, err2 := time.Parse(time.RFC3339Nano, strings.TrimSpace(run.FinishedAt))
-	if err1 == nil && err2 == nil && !finished.Before(created) {
-		return finished.Sub(created)
+	if !b.since.IsZero() {
+		return time.Since(b.since)
 	}
-	return time.Since(b.started)
+	return since(parseTime(run.CreatedAt), parseTime(run.FinishedAt))
 }
 
 func isBuildNoise(msg string) bool {

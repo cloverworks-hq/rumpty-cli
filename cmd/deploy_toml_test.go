@@ -96,7 +96,7 @@ func TestDeployToml_linkedFolderSendsOnlyPresentFieldsAndSetsEnvWithoutDeleting(
 		)
 	}, dir, "--detach", "--json")
 	require.NoError(t, err)
-	assert.Contains(t, errOut, "Applied rumpty.toml: start command, port, health path, scale, 1 env var")
+	assert.Regexp(t, `✓ Applying rumpty.toml +start command, port, health path, scale, 1 env var`, errOut)
 	assert.Contains(t, errOut, "Warning: REGION is a secret on my-app; rumpty.toml leaves it as it is")
 	var got struct {
 		RumptyToml struct {
@@ -179,7 +179,7 @@ func TestDeployToml_buildMethodIsSkippedWhenTheServerDoesNotReportIt(t *testing.
 	}, dir, "--detach", "--json")
 	require.NoError(t, err)
 	assert.Contains(t, errOut, "Warning: this server version ignores build.method and build.dockerfile in rumpty.toml")
-	assert.Contains(t, errOut, "Applied rumpty.toml: build command")
+	assert.Regexp(t, `✓ Applying rumpty.toml +build command `, errOut)
 	assert.Contains(t, out, `"ignored": [`)
 }
 
@@ -191,13 +191,13 @@ func TestDeployToml_buildMethodIsSentWhenTheServerReportsIt(t *testing.T) {
 		{
 			name:    "dockerfile",
 			file:    "[build]\nmethod = \"dockerfile\"\ndockerfile = \"docker/Dockerfile\"\n",
-			applied: "Applied rumpty.toml: build method, dockerfile",
+			applied: `✓ Applying rumpty.toml +build method, dockerfile `,
 			want:    &api.UpdateDeploymentRequest{BuildMethod: ptr("dockerfile"), DockerfilePath: ptr("docker/Dockerfile")},
 		},
 		{
 			name:    "auto",
 			file:    "[build]\nmethod = \"auto\"\n",
-			applied: "Applied rumpty.toml: build method",
+			applied: `✓ Applying rumpty.toml +build method `,
 			want:    &api.UpdateDeploymentRequest{BuildMethod: ptr("auto")},
 		},
 	}
@@ -217,7 +217,7 @@ func TestDeployToml_buildMethodIsSentWhenTheServerReportsIt(t *testing.T) {
 			}, dir, "--detach")
 			require.NoError(t, err)
 			assert.NotContains(t, errOut, "Warning")
-			assert.Contains(t, errOut, tc.applied)
+			assert.Regexp(t, tc.applied, errOut)
 		})
 	}
 }
@@ -246,8 +246,8 @@ func TestDeployToml_newDeploymentTakesThePortFromTheFileAndAppliesBeforeTheFirst
 	}, dir, "--plan", "deploy-free", "--detach")
 	require.NoError(t, err)
 	assert.Contains(t, errOut, "Linked this folder to my-app")
-	assert.Contains(t, errOut, "Applied rumpty.toml: port, health path")
-	assert.Contains(t, errOut, "Deploying my-app (run 01a30000-dddd)")
+	assert.Regexp(t, `✓ Applying rumpty.toml +port, health path `, errOut)
+	assert.Regexp(t, `✓ Starting deploy +run 01a30000-dddd `, errOut)
 	assert.FileExists(t, filepath.Join(dir, ".rumpty", "project.json"))
 }
 

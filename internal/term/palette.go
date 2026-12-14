@@ -21,6 +21,7 @@ var (
 	successStyle = lipgloss.NewStyle().Bold(true).Foreground(emerald)
 	greenStyle   = lipgloss.NewStyle().Foreground(emerald)
 	yellowStyle  = lipgloss.NewStyle().Foreground(brandOrange)
+	warningStyle = lipgloss.NewStyle().Bold(true).Foreground(brandOrange)
 	redStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
 	addedStyle   = greenStyle.TabWidth(lipgloss.NoTabConversion)
 	removedStyle = redStyle.TabWidth(lipgloss.NoTabConversion)
