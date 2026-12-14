@@ -57,14 +57,14 @@ func Copy(ctx context.Context, rt *app.Runtime, src, dest string, opts *Options,
 		return err
 	}
 
-	keyPath, certPath, cleanup, err := writeSessionKeys(key, &session)
+	files, cleanup, err := writeSessionKeys(key, &session)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
 	debug := opts != nil && opts.Debug
-	proxyCommand := buildProxyCommand(sshBin, &session, keyPath, certPath, debug)
+	proxyCommand := buildProxyCommand(sshBin, &session, files, debug)
 	stopSpinner(spin)
 	if !debug {
 		term.Statusf(rt.ErrOut(), "Transferring files as %s", session.Username)
@@ -77,7 +77,7 @@ func Copy(ctx context.Context, rt *app.Runtime, src, dest string, opts *Options,
 		paths:        paths,
 		opts:         opts,
 		recursive:    copyRecursive(paths, recursive),
-		keyDir:       filepath.Dir(keyPath),
+		keyDir:       filepath.Dir(files.keyPath),
 		errOut:       rt.ErrOut(),
 		showProgress: !debug && term.IsInteractive(os.Stdout),
 	})
@@ -131,6 +131,9 @@ func tryRsync(ctx context.Context, cs *copySession) (string, error) {
 		if rsyncMissingOnRemote(stderrBuf.String()) {
 			return "rsync not found on VM", nil
 		}
+		if edgeHostKeyFailed(stderrBuf.String(), cs.session) {
+			return "", sshRunError(err, stderrBuf.String(), cs.session, cs.opts)
+		}
 		return "", wrapRunErr(err)
 	}
 	return "", nil
@@ -151,8 +154,12 @@ func runSCP(ctx context.Context, cs *copySession) error {
 	args = append(args, srcPath, destPath)
 	cmd := exec.CommandContext(ctx, scpBin, args...)
 	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
+	var errTail tailBuffer
+	cmd.Stderr = io.MultiWriter(os.Stderr, &errTail)
 	if err := cmd.Run(); err != nil {
+		if edgeHostKeyFailed(errTail.String(), cs.session) {
+			return sshRunError(err, errTail.String(), cs.session, cs.opts)
+		}
 		return wrapRunErr(err)
 	}
 	return nil

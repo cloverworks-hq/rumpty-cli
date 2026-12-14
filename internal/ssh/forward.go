@@ -251,9 +251,7 @@ func runForward(ctx context.Context, sshBin string, args []string, session *api.
 		return nil
 	}
 	if err != nil {
-		printHostKeyMismatchHint(errTail.String(), session.VMSlug)
-		printPublicKeyHint(errTail.String(), session, opts)
-		return wrapRunErr(err)
+		return sshRunError(err, errTail.String(), session, opts)
 	}
 	return fmt.Errorf("the connection to %s closed", session.VMSlug)
 }

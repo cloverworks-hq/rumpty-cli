@@ -183,13 +183,13 @@ func Dial(ctx context.Context, session *api.CertResponse, key KeyPair, opts *Opt
 		return err
 	}
 
-	keyPath, certPath, cleanup, err := writeSessionKeys(key, session)
+	files, cleanup, err := writeSessionKeys(key, session)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
-	proxyCommand := buildProxyCommand(sshBin, session, keyPath, certPath, opts != nil && opts.Debug)
+	proxyCommand := buildProxyCommand(sshBin, session, files, opts != nil && opts.Debug)
 	args := buildSSHArgs(proxyCommand, session, opts)
 	if opts.forwarding() {
 		stopSpinner(spin) // before ssh can ask for a passphrase
@@ -209,9 +209,7 @@ func Dial(ctx context.Context, session *api.CertResponse, key KeyPair, opts *Opt
 	cmd.Stderr = io.MultiWriter(os.Stderr, &errTail)
 
 	if err := cmd.Run(); err != nil {
-		printHostKeyMismatchHint(errTail.String(), session.VMSlug)
-		printPublicKeyHint(errTail.String(), session, opts)
-		return wrapRunErr(err)
+		return sshRunError(err, errTail.String(), session, opts)
 	}
 	return nil
 }
@@ -231,6 +229,47 @@ func (t *tailBuffer) Write(p []byte) (int, error) {
 }
 
 func (t *tailBuffer) String() string { return string(t.buf) }
+
+type EdgeHostKeyError struct {
+	Host    string
+	Expired bool
+}
+
+func (e *EdgeHostKeyError) Error() string {
+	if e.Expired {
+		return "Couldn't verify the Rumpty SSH server's identity (" + e.Host + "): its host certificate has expired or isn't valid yet. " +
+			"The connection was stopped before anything was sent. Check that your computer's clock is right; if it is, contact Rumpty support."
+	}
+	return "Couldn't verify the Rumpty SSH server's identity (" + e.Host + "): its host key isn't signed by a host CA the Rumpty API listed. " +
+		"This can mean the connection is being intercepted, so the connection was stopped before anything was sent. " +
+		"Check your network, proxy or DNS and retry; contact Rumpty support if it keeps happening."
+}
+
+func sshRunError(err error, sshStderr string, session *api.CertResponse, opts *Options) error {
+	if edgeHostKeyFailed(sshStderr, session) {
+		return &EdgeHostKeyError{
+			Host:    session.EdgeHost,
+			Expired: strings.Contains(sshStderr, "Certificate invalid: expired") || strings.Contains(sshStderr, "Certificate invalid: not yet valid"),
+		}
+	}
+	printHostKeyMismatchHint(sshStderr, session.VMSlug)
+	printPublicKeyHint(sshStderr, session, opts)
+	return wrapRunErr(err)
+}
+
+func edgeHostKeyFailed(sshStderr string, session *api.CertResponse) bool {
+	if len(session.HostCAPublicKeys) == 0 || !strings.Contains(sshStderr, "Host key verification failed") {
+		return false
+	}
+	pattern := edgeHostPattern(session.EdgeHost, session.EdgePort)
+	for _, line := range strings.Split(sshStderr, "\n") {
+		if strings.Contains(line, "host key for "+pattern+" ") ||
+			strings.Contains(line, "host key is known for "+pattern+" ") {
+			return true
+		}
+	}
+	return false
+}
 
 func printHostKeyMismatchHint(sshStderr, vmSlug string) {
 	if !strings.Contains(sshStderr, "Host key verification failed") &&
@@ -269,28 +308,49 @@ func wrapRunErr(err error) error {
 	return err
 }
 
-func writeSessionKeys(key KeyPair, session *api.CertResponse) (keyPath, certPath string, cleanup func(), err error) {
+type sessionFiles struct {
+	keyPath        string
+	certPath       string
+	edgeKnownHosts string
+}
+
+func writeSessionKeys(key KeyPair, session *api.CertResponse) (files sessionFiles, cleanup func(), err error) {
 	dir, err := os.MkdirTemp("", "rumpty-ssh-*")
 	if err != nil {
-		return "", "", nil, err
+		return sessionFiles{}, nil, err
 	}
 	cleanup = func() { _ = os.RemoveAll(dir) }
 
-	keyPath = filepath.Join(dir, "id_ed25519")
-	certPath = keyPath + "-cert.pub"
+	files.keyPath = filepath.Join(dir, "id_ed25519")
+	files.certPath = files.keyPath + "-cert.pub"
 
 	block, err := ssh.MarshalPrivateKey(key.Private, "rumpty-temporary")
 	if err != nil {
 		cleanup()
-		return "", "", nil, fmt.Errorf("marshal temporary private key: %w", err)
+		return sessionFiles{}, nil, fmt.Errorf("marshal temporary private key: %w", err)
 	}
-	if err := os.WriteFile(keyPath, pem.EncodeToMemory(block), 0o600); err != nil {
+	if err := os.WriteFile(files.keyPath, pem.EncodeToMemory(block), 0o600); err != nil {
 		cleanup()
-		return "", "", nil, fmt.Errorf("write temporary private key: %w", err)
+		return sessionFiles{}, nil, fmt.Errorf("write temporary private key: %w", err)
 	}
-	if err := os.WriteFile(certPath, []byte(session.Certificate), 0o600); err != nil {
+	if err := os.WriteFile(files.certPath, []byte(session.Certificate), 0o600); err != nil {
 		cleanup()
-		return "", "", nil, fmt.Errorf("write temporary certificate: %w", err)
+		return sessionFiles{}, nil, fmt.Errorf("write temporary certificate: %w", err)
 	}
-	return keyPath, certPath, cleanup, nil
+
+	if len(session.HostCAPublicKeys) == 0 {
+		rumptylog.Debug("the API sent no SSH host CA, so the edge host key is trusted on first use", "host", session.EdgeHost)
+		return files, cleanup, nil
+	}
+	knownHosts, err := edgeKnownHosts(session)
+	if err != nil {
+		cleanup()
+		return sessionFiles{}, nil, fmt.Errorf("ssh host CA from the API: %w", err)
+	}
+	files.edgeKnownHosts = filepath.Join(dir, "known_hosts")
+	if err := os.WriteFile(files.edgeKnownHosts, knownHosts, 0o600); err != nil {
+		cleanup()
+		return sessionFiles{}, nil, fmt.Errorf("write temporary known_hosts: %w", err)
+	}
+	return files, cleanup, nil
 }

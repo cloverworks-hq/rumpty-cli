@@ -10,13 +10,13 @@ import (
 // buildProxyCommand returns the inner ssh invocation used as ProxyCommand for the edge hop.
 // OpenSSH runs it through a shell and expands %-tokens in it, so every argument is
 // quoted and literal % signs are doubled.
-func buildProxyCommand(sshBin string, session *api.CertResponse, keyPath, certPath string, debug bool) string {
+func buildProxyCommand(sshBin string, session *api.CertResponse, files sessionFiles, debug bool) string {
 	args := []string{sshBin}
 	args = append(args, quietSSHOptions(debug)...)
-	args = append(args, hostKeyOptions()...)
+	args = append(args, edgeHostKeyOptions(files.edgeKnownHosts)...)
 	args = append(args,
-		"-i", keyPath,
-		"-o", "CertificateFile="+certPath,
+		"-i", files.keyPath,
+		"-o", "CertificateFile="+files.certPath,
 		"-o", "IdentitiesOnly=yes",
 		"-o", "RequestTTY=no",
 		"-T",

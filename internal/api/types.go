@@ -17,6 +17,8 @@ type CertResponse struct {
 	EdgePort    int    `json:"edge_port"`
 	Certificate string `json:"certificate"`
 	ExpiresAt   string `json:"expires_at"`
+
+	HostCAPublicKeys []string `json:"host_ca_public_keys,omitempty"`
 }
 
 type LoginRequest struct {
