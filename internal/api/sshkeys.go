@@ -9,6 +9,7 @@ import (
 type SSHKey struct {
 	UID         string `json:"uid"`
 	Name        string `json:"name"`
+	Type        string `json:"type,omitempty"`
 	Fingerprint string `json:"fingerprint"`
 	CreatedAt   string `json:"created_at,omitempty"`
 }

@@ -27,9 +27,16 @@ func List(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error 
 		return err
 	}
 
-	table := term.NewTable(w, "NAME", "UID", "FINGERPRINT")
+	table := term.NewTable(w, "NAME", "UID", "FINGERPRINT", "TYPE")
 	for _, key := range keys {
-		table.Row(term.Bold(w, key.Name), key.UID, key.Fingerprint)
+		table.Row(term.Bold(w, key.Name), key.UID, key.Fingerprint, orDash(key.Type))
 	}
 	return table.Render()
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "—"
+	}
+	return s
 }
