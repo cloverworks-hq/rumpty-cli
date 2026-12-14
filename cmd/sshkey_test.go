@@ -30,7 +30,8 @@ func runSSHKeyList(t *testing.T, setup func(*mocks.MockClientAPIMockRecorder), a
 }
 
 func TestSSHKeyList_output(t *testing.T) {
-	keys := []api.SSHKey{{UID: "key-1", Name: "Dev Laptop", Fingerprint: "SHA256:abc"}}
+	keys := []api.SSHKey{{UID: "key-1", Name: "Dev Laptop", Type: "ssh-ed25519", Fingerprint: "SHA256:abc"}}
+	untyped := []api.SSHKey{{UID: "key-2", Name: "Old Key", Fingerprint: "SHA256:def"}}
 	for _, tc := range []struct {
 		name     string
 		args     []string
@@ -38,8 +39,10 @@ func TestSSHKeyList_output(t *testing.T) {
 		want     []string
 		wantJSON string
 	}{
-		{name: "table", keys: keys, want: []string{"NAME", "UID", "FINGERPRINT", "Dev Laptop", "key-1", "SHA256:abc"}},
-		{name: "json", args: []string{"-o", "json"}, keys: keys, wantJSON: `[{"uid":"key-1","name":"Dev Laptop","fingerprint":"SHA256:abc"}]`},
+		{name: "table", keys: keys, want: []string{"NAME", "UID", "FINGERPRINT", "TYPE", "Dev Laptop", "key-1", "Dev Laptop   key-1   SHA256:abc    ssh-ed25519\n"}},
+		{name: "json", args: []string{"-o", "json"}, keys: keys, wantJSON: `[{"uid":"key-1","name":"Dev Laptop","type":"ssh-ed25519","fingerprint":"SHA256:abc"}]`},
+		{name: "json without type", args: []string{"-o", "json"}, keys: untyped, wantJSON: `[{"uid":"key-2","name":"Old Key","fingerprint":"SHA256:def"}]`},
+		{name: "table without type", keys: untyped, want: []string{"NAME      UID     FINGERPRINT   TYPE\n", "Old Key   key-2   SHA256:def    —\n"}},
 		{name: "empty table", keys: []api.SSHKey{}, want: []string{"No SSH keys on your account yet. Run rumpty ssh-key add to add one."}},
 		{name: "empty json", args: []string{"-o", "json"}, keys: []api.SSHKey{}, wantJSON: `[]`},
 	} {
