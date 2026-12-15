@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -337,6 +339,28 @@ func TestInit_writesAValidFileAndRefusesToOverwrite(t *testing.T) {
 	cfg, err := rumptytoml.Load(dir)
 	require.NoError(t, err)
 	assert.Equal(t, &rumptytoml.Config{}, cfg)
+
+	// The commented dockerfile example parses once uncommented next to method = "dockerfile".
+	text := string(data)
+	assert.Contains(t, text, "# Dockerfile path relative to root; only with method = \"dockerfile\".\n# dockerfile = \"Dockerfile\"\n")
+	start := strings.Index(text, "# [build]\n")
+	end := strings.Index(text, "# [run]\n")
+	require.True(t, start >= 0 && end > start)
+	// Uncomment only table and key lines, as a user would; prose comments start
+	// with a capital letter and stay out.
+	keyLine := regexp.MustCompile(`^# [a-z_]+ = `)
+	var build strings.Builder
+	for _, line := range strings.Split(text[start:end], "\n") {
+		if strings.HasPrefix(line, "# [") || keyLine.MatchString(line) {
+			build.WriteString(strings.TrimPrefix(line, "# ") + "\n")
+		}
+	}
+	snippet := strings.Replace(build.String(), `method = "auto"`, `method = "dockerfile"`, 1)
+	parsed, err := rumptytoml.Parse([]byte(snippet))
+	require.NoError(t, err)
+	assert.Equal(t, rumptytoml.Build{Method: ptr("dockerfile"), Command: ptr("npm run build"), Dockerfile: ptr("Dockerfile")}, parsed.Build)
+	_, err = rumptytoml.Parse([]byte(build.String()))
+	require.ErrorContains(t, err, `build.dockerfile is only allowed with method = "dockerfile"`)
 
 	_, _, err = runRoot(t, nil, "init", dir)
 	require.ErrorContains(t, err, "already exists; pass --force to replace it")
