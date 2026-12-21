@@ -31,36 +31,6 @@ func runCatalog(t *testing.T, setup func(*mocks.MockClientAPIMockRecorder), args
 	return out.String(), err
 }
 
-func testPlans() []api.Plan {
-	return []api.Plan{
-		{Slug: "ephemeral-trial", Kind: "ephemeral", VCPU: 1, MemoryMiB: 512, DiskGiB: 5, Currency: "USD", DefaultRuntimeMin: 4320, Available: true},
-		{Slug: "hourly", Kind: "persistent", VCPU: 1, MemoryMiB: 1024, DiskGiB: 20, HourlyPriceMicros: 4109, Currency: "NGN", Available: true},
-		{Slug: "micro", Kind: "persistent", VCPU: 1, MemoryMiB: 1024, DiskGiB: 20, MonthlyPriceCents: 300, Currency: "USD", Available: true},
-		{Slug: "retired", Kind: "persistent", VCPU: 8, MemoryMiB: 16384, DiskGiB: 320, MonthlyPriceCents: 5000, Currency: "USD"},
-	}
-}
-
-func TestPlans_table(t *testing.T) {
-	out, err := runCatalog(t, func(m *mocks.MockClientAPIMockRecorder) {
-		m.ListPlans(gomock.Any()).Return(testPlans(), nil)
-	}, "plans")
-	require.NoError(t, err)
-	for _, want := range []string{"PLAN", "PRICE", "micro", "1GiB", "20GiB", "$3.00/mo", "ephemeral-trial", "512MiB", "free, deleted after 3 days", "NGN 0.0041/hr"} {
-		assert.Contains(t, out, want)
-	}
-	assert.NotContains(t, out, "retired")
-}
-
-func TestPlans_jsonOnlyAvailable(t *testing.T) {
-	out, err := runCatalog(t, func(m *mocks.MockClientAPIMockRecorder) {
-		m.ListPlans(gomock.Any()).Return(testPlans(), nil)
-	}, "plans", "-o", "json")
-	require.NoError(t, err)
-	assert.Contains(t, out, `"slug": "micro"`)
-	assert.Contains(t, out, `"monthly_price_cents": 300`)
-	assert.NotContains(t, out, "retired")
-}
-
 func TestImages_tableAndJSON(t *testing.T) {
 	images := []api.Image{
 		{Slug: "ubuntu-2604-lts", Name: "Ubuntu 26.04 LTS", Architecture: "amd64", Enabled: true},

@@ -27,6 +27,7 @@ type DeploymentPlan struct {
 	VCPU               int    `json:"vcpu"`
 	CPULimitMillis     int    `json:"cpu_limit_millis,omitempty"`
 	MemoryMiB          int    `json:"memory_mib"`
+	IncludedEgressGiB  int    `json:"included_egress_gib,omitempty"`
 	MonthlyPriceCents  int64  `json:"monthly_price_cents"`
 	HourlyPriceMicros  int64  `json:"hourly_price_micros,omitempty"`
 	Currency           string `json:"currency"`

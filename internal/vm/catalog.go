@@ -10,36 +10,6 @@ import (
 	"github.com/cloverworks-hq/rumpty-cli/internal/term"
 )
 
-// Plans lists the VM plans that can be created now.
-func Plans(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
-	spin := term.StartLoading(rt.ErrOut(), "Loading plans")
-	plans, err := rt.API().ListPlans(ctx)
-	spin.Stop()
-	if err != nil {
-		return err
-	}
-	available := make([]api.Plan, 0, len(plans))
-	for i := range plans {
-		if plans[i].Available {
-			available = append(available, plans[i])
-		}
-	}
-	w := rt.Streams.Out
-	if format == term.OutputJSON {
-		return term.WriteJSON(w, available)
-	}
-	if len(available) == 0 {
-		fmt.Fprintln(w, "No plans are available right now.")
-		return nil
-	}
-	table := term.NewTable(w, "PLAN", "VCPU", "MEMORY", "DISK", "PRICE")
-	for i := range available {
-		p := &available[i]
-		table.Row(term.Bold(w, p.Slug), fmt.Sprint(p.VCPU), formatMemory(p.MemoryMiB), fmt.Sprintf("%dGiB", p.DiskGiB), formatPlanPrice(p))
-	}
-	return table.Render()
-}
-
 // Images lists the OS images VMs can boot from.
 func Images(ctx context.Context, rt *app.Runtime, format term.OutputFormat) error {
 	spin := term.StartLoading(rt.ErrOut(), "Loading images")

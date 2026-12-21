@@ -31,6 +31,8 @@ rumpty workspaces use <slug>
 
 For scripts and CI, pipe an API key to `rumpty login --token-stdin` or set `RUMPTY_API_KEY`.
 
+See what you can run and what it costs, in your billing currency: `rumpty plans` lists VM, app and database plans (`--type vm|app|db` for one kind).
+
 Create a VM and open a shell on it (`rumpty plans`, `rumpty images` and `rumpty ssh-key ls` list the values to use):
 
 ```sh
