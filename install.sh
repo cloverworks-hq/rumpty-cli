@@ -88,7 +88,12 @@ VERSION="${TAG#v}"   # goreleaser archives drop the leading v
 # --- Skip when this version is already installed ----------------------------
 installed_version() { "$1" --version 2>/dev/null | head -n1 | awk '{ print $2 }'; }
 CURRENT="$INSTALL_DIR/$BIN"
-if [ ! -e "$CURRENT" ] && [ -z "${RUMPTY_INSTALL_DIR:-}" ]; then CURRENT="$HOME/.local/bin/$BIN"; fi
+if [ -z "${RUMPTY_INSTALL_DIR:-}" ]; then
+  case "$(command -v "$BIN" 2>/dev/null || true)" in
+    "$HOME/.local/bin/$BIN") CURRENT="$HOME/.local/bin/$BIN" ;;
+    *) [ -e "$CURRENT" ] || CURRENT="$HOME/.local/bin/$BIN" ;;
+  esac
+fi
 if [ "${RUMPTY_FORCE:-}" != "1" ] && [ -x "$CURRENT" ] && [ "$(installed_version "$CURRENT" || true)" = "$VERSION" ]; then
   if [ -n "${RUMPTY_VERSION:-}" ]; then
     info "$BIN $TAG is already installed at $CURRENT"
@@ -204,6 +209,10 @@ case ":$PATH:" in
   *":$INSTALL_DIR:"*) : ;;
   *) warn "$INSTALL_DIR is not on your PATH — add: export PATH=\"$INSTALL_DIR:\$PATH\"" ;;
 esac
+ON_PATH="$(command -v "$BIN" 2>/dev/null || true)"
+if [ -n "$ON_PATH" ] && [ "$ON_PATH" != "$INSTALL_DIR/$BIN" ]; then
+  warn "$ON_PATH comes first on your PATH, so \`$BIN\` still runs that copy; remove it to use the one just installed"
+fi
 
 VERSION_OUT="$("$INSTALL_DIR/$BIN" --version 2>/dev/null | head -n1 || true)"
 
