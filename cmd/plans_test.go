@@ -152,8 +152,8 @@ func TestPlans_convertsToBillingCurrency(t *testing.T) {
 		{
 			name:   "NGN",
 			wallet: ngnWallet(),
-			want:   []string{"NGN 4,050.00", "NGN 5.55", "NGN 2,700.00", "NGN 3.70", "NGN 16,875.00", "Prices in NGN at today's rate, NGN 1,350.00 to $1."},
-			absent: []string{"USD 3.00"},
+			want:   []string{"NGN 4,050.00", "NGN 5.55", "NGN 2,700.00", "NGN 3.70", "NGN 16,875.00"},
+			absent: []string{"USD 3.00", "today's rate"},
 		},
 		{
 			name:   "USD",

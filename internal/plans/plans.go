@@ -135,9 +135,6 @@ func Show(ctx context.Context, rt *app.Runtime, input string, format term.Output
 	if err := writeTables(w, kind, &res); err != nil {
 		return err
 	}
-	if res.rate.currency != baseCurrency {
-		fmt.Fprintf(w, "\nPrices in %s at today's rate, %s to $1.\n", res.rate.currency, term.Amount(res.rate.currency, res.rate.perUSD))
-	}
 	if len(res.failed) > 0 {
 		return &cmdutil.ExitError{Code: 1, Err: errors.Join(res.failed...)}
 	}
