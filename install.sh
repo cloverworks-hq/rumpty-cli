@@ -14,6 +14,8 @@
 #   RUMPTY_SKIP_VERIFY  Set to 1 to install even when the checksum or signature
 #                       is missing. A checksum or signature that does not
 #                       match always stops the install. Not recommended.
+#   RUMPTY_FORCE        Set to 1 to reinstall even when that version is already
+#                       installed.
 
 main() {
 set -eu
@@ -82,6 +84,20 @@ if [ -z "$TAG" ]; then
     || error "could not resolve latest version; pass RUMPTY_VERSION=vX.Y.Z"
 fi
 VERSION="${TAG#v}"   # goreleaser archives drop the leading v
+
+# --- Skip when this version is already installed ----------------------------
+installed_version() { "$1" --version 2>/dev/null | head -n1 | awk '{ print $2 }'; }
+CURRENT="$INSTALL_DIR/$BIN"
+if [ ! -e "$CURRENT" ] && [ -z "${RUMPTY_INSTALL_DIR:-}" ]; then CURRENT="$HOME/.local/bin/$BIN"; fi
+if [ "${RUMPTY_FORCE:-}" != "1" ] && [ -x "$CURRENT" ] && [ "$(installed_version "$CURRENT" || true)" = "$VERSION" ]; then
+  if [ -n "${RUMPTY_VERSION:-}" ]; then
+    info "$BIN $TAG is already installed at $CURRENT"
+  else
+    info "$BIN $TAG is already installed at $CURRENT, and is the latest version"
+  fi
+  info "Nothing to do. Set RUMPTY_FORCE=1 to reinstall."
+  exit 0
+fi
 
 version_at_least() {
   printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1 | grep -qx "$2"
