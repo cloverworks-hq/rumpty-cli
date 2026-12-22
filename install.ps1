@@ -12,6 +12,8 @@
 #   RUMPTY_SKIP_VERIFY  Set to 1 to install even when the checksum or signature
 #                       is missing. A checksum or signature that does not
 #                       match always stops the install. Not recommended.
+#   RUMPTY_FORCE        Set to 1 to reinstall even when that version is already
+#                       installed.
 
 function Install-Rumpty {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'Installer output is for the person running it')]
@@ -72,6 +74,18 @@ function Install-Rumpty {
         else { throw 'could not resolve latest version; set $env:RUMPTY_VERSION = "vX.Y.Z"' }
     }
     $version = $tag -replace '^v', ''
+
+    $existing = Join-Path $installDir 'rumpty.exe'
+    if ($env:RUMPTY_FORCE -ne '1' -and (Test-Path -LiteralPath $existing -PathType Leaf)) {
+        $current = $null
+        try { $current = (((& $existing --version 2>$null) | Select-Object -First 1) -split ' ')[1] } catch { $current = $null }
+        if ($current -eq $version) {
+            if ($env:RUMPTY_VERSION) { Write-Info "rumpty $tag is already installed at $existing" }
+            else { Write-Info "rumpty $tag is already installed at $existing, and is the latest version" }
+            Write-Info 'Nothing to do. Set RUMPTY_FORCE=1 to reinstall.'
+            return
+        }
+    }
 
     $archive = "rumpty-cli_${version}_windows_${arch}.zip"
     $sumsUrl = "$baseUrl/$tag/rumpty-cli_${version}_checksums.txt"
