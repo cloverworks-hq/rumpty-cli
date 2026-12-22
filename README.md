@@ -10,7 +10,7 @@ Manage workspaces, VMs, deployments and storage on [Rumpty Cloud](https://rumpty
 curl -fsSL https://get.rumptycloud.com | sh
 ```
 
-The script installs the `rumpty` binary for your OS and architecture after checking its checksum, and its signature when [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed. See the [install docs](https://docs.rumptycloud.com/cli/introduction#install) to pick a version or folder, [turn off update notices](https://docs.rumptycloud.com/cli/introduction#updates), or [verify a release](https://docs.rumptycloud.com/cli/introduction#verify-a-release) by hand.
+The script installs the `rumpty` binary for your OS and architecture after checking its checksum, and its signature when [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) is installed. See the [install docs](https://rumptycloud.com/docs/cli/introduction#install) to pick a version or folder.
 
 On Windows, run this in PowerShell:
 
@@ -52,19 +52,19 @@ Use `rumpty [command] --help` for details on any command.
 
 ## Documentation
 
-The full guide is at [docs.rumptycloud.com](https://docs.rumptycloud.com/cli/introduction):
+The full guide is at [rumptycloud.com/docs](https://rumptycloud.com/docs/cli/introduction):
 
-- [Install, updates and verifying a release](https://docs.rumptycloud.com/cli/introduction#install)
-- [All commands and global flags](https://docs.rumptycloud.com/cli/introduction#available-commands)
-- [Login, API keys and where the session is stored](https://docs.rumptycloud.com/cli/login)
-- [Workspaces and the default workspace](https://docs.rumptycloud.com/cli/workspaces)
-- [VMs](https://docs.rumptycloud.com/cli/vm), [SSH](https://docs.rumptycloud.com/cli/ssh) and [exposing a VM service](https://docs.rumptycloud.com/cli/expose)
-- [Deploy from a folder](https://docs.rumptycloud.com/deployments/deploy-from-a-folder) and [manage deployments](https://docs.rumptycloud.com/cli/deployments)
-- [Settings in rumpty.toml](https://docs.rumptycloud.com/deployments/rumpty-toml)
-- [Sync a folder to a bucket](https://docs.rumptycloud.com/cli/sync)
-- [Load balancers](https://docs.rumptycloud.com/cli/load-balancer)
-- [Connect an AI client with MCP](https://docs.rumptycloud.com/cli/mcp)
-- [Shell completion](https://docs.rumptycloud.com/cli/introduction#shell-completion)
+- [Install](https://rumptycloud.com/docs/cli/introduction#install)
+- [All commands and global flags](https://rumptycloud.com/docs/cli/introduction#available-commands)
+- [Login, API keys and where the session is stored](https://rumptycloud.com/docs/cli/login)
+- [Workspaces and the default workspace](https://rumptycloud.com/docs/cli/workspaces)
+- [VMs](https://rumptycloud.com/docs/cli/vm), [SSH](https://rumptycloud.com/docs/cli/ssh) and [exposing a VM service](https://rumptycloud.com/docs/cli/expose)
+- [Deploy from a folder](https://rumptycloud.com/docs/deployments/create-a-deployment) and [manage deployments](https://rumptycloud.com/docs/deployments/introduction)
+- [Settings in rumpty.toml](https://github.com/cloverworks-hq/rumpty-cli/blob/master/docs/rumpty-toml.md)
+- [Sync a folder to a bucket](https://rumptycloud.com/docs/cli/sync)
+- [Load balancers](https://rumptycloud.com/docs/cli/introduction#available-commands)
+- [Connect an AI client with MCP](https://rumptycloud.com/docs/mcp/introduction)
+- [Shell completion](https://rumptycloud.com/docs/cli/introduction#shell-completion)
 
 ## Community
 
