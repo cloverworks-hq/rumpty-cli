@@ -1,6 +1,6 @@
 # rumpty.toml
 
-The settings reference now lives on the docs site: [Settings in rumpty.toml](https://docs.rumptycloud.com/deployments/rumpty-toml).
+This is the settings reference for `rumpty.toml`.
 
 `rumpty.toml` is an optional file at the top of your repository that keeps your app's deploy settings next to its code. Every field is optional: leave a field out to keep the value set in the console.
 

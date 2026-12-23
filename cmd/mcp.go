@@ -16,7 +16,7 @@ import (
 const (
 	mcpURL       = "https://mcp.rumptycloud.com/mcp"
 	mcpKeysURL   = "https://console.rumptycloud.com/profile?tab=api-keys"
-	mcpDocsURL   = "https://docs.rumptycloud.com/mcp"
+	mcpDocsURL   = "https://rumptycloud.com/docs/mcp/introduction"
 	mcpTransport = "streamable-http"
 )
 

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	tomlDocsURL       = "https://docs.rumptycloud.com/deployments/rumpty-toml"
+	tomlDocsURL       = "https://github.com/cloverworks-hq/rumpty-cli/blob/master/docs/rumpty-toml.md"
 	defaultTargetRate = 100
 	defaultHealthPath = "/"
 	defaultDockerfile = "Dockerfile"
