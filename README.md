@@ -52,7 +52,7 @@ Use `rumpty [command] --help` for details on any command.
 
 ## Documentation
 
-The full guide is at [rumptycloud.com/docs](https://rumptycloud.com/docs/cli/introduction):
+The full guide is at [rumptycloud.com/docs](https://rumptycloud.com/docs/getting-started/introduction):
 
 - [Install](https://rumptycloud.com/docs/cli/introduction#install)
 - [All commands and global flags](https://rumptycloud.com/docs/cli/introduction#available-commands)
