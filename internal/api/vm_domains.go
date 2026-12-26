@@ -11,14 +11,24 @@ const (
 )
 
 type VMCustomDomain struct {
-	UID             string `json:"uid"`
-	VMUID           string `json:"vm_uid,omitempty"`
-	VMAppUID        string `json:"vm_app_uid,omitempty"`
-	DomainName      string `json:"domain_name"`
-	Status          string `json:"status"`
-	VerificationTXT string `json:"verification_txt"`
-	LastError       string `json:"last_error,omitempty"`
-	CreatedAt       string `json:"created_at"`
+	UID             string      `json:"uid"`
+	VMUID           string      `json:"vm_uid,omitempty"`
+	VMAppUID        string      `json:"vm_app_uid,omitempty"`
+	DomainName      string      `json:"domain_name"`
+	Status          string      `json:"status"`
+	VerificationTXT string      `json:"verification_txt"`
+	LastError       string      `json:"last_error,omitempty"`
+	CreatedAt       string      `json:"created_at"`
+	Wildcard        bool        `json:"wildcard,omitempty"`
+	ChallengeTarget string      `json:"challenge_target,omitempty"`
+	DNSRecords      []DNSRecord `json:"dns_records,omitempty"`
+}
+
+type DNSRecord struct {
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Purpose string `json:"purpose"`
 }
 
 func (c *Client) ListVMCustomDomains(ctx context.Context, workspace, vmUID string) ([]VMCustomDomain, error) {
