@@ -39,8 +39,7 @@ func ListDomains(ctx context.Context, rt *app.Runtime, ref string, format term.O
 		domain := &domains[i]
 		var txtName, txtValue, lastError string
 		if domain.Status == api.DomainStatusPending || domain.Status == api.DomainStatusFailed {
-			txtName = "rumpty-challenge." + domain.DomainName
-			txtValue = domain.VerificationTXT
+			txtName, txtValue = ownershipRecord(domain)
 		}
 		if domain.Status == api.DomainStatusFailed {
 			lastError = domain.LastError
@@ -56,8 +55,43 @@ func ListDomains(ctx context.Context, rt *app.Runtime, ref string, format term.O
 	if err := table.Render(); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(w, term.Muted(w, term.Plural(len(domains), "domain", "domains")))
-	return err
+	if _, err := fmt.Fprintln(w, term.Muted(w, term.Plural(len(domains), "domain", "domains"))); err != nil {
+		return err
+	}
+	for i := range domains {
+		domain := &domains[i]
+		if len(domain.DNSRecords) == 0 || (domain.Status != api.DomainStatusPending && domain.Status != api.DomainStatusFailed) {
+			continue
+		}
+		if _, err := fmt.Fprintf(w, "\n%s needs these DNS records:\n%s\n", domain.DomainName, recordLines(&target, domain)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func ownershipRecord(domain *api.VMCustomDomain) (string, string) {
+	for _, record := range domain.DNSRecords {
+		if record.Type == "TXT" {
+			return record.Name, record.Value
+		}
+	}
+	return "rumpty-challenge." + domain.DomainName, domain.VerificationTXT
+}
+
+func recordLines(target *api.VM, domain *api.VMCustomDomain) string {
+	lines := make([]string, 0, len(domain.DNSRecords))
+	for _, record := range domain.DNSRecords {
+		value := record.Value
+		if value == "" && record.Purpose == "routing" {
+			value = appHost(target.AppURL)
+		}
+		if value == "" {
+			value = "(shows once the VM has a public address; run rumpty vm domain ls again)"
+		}
+		lines = append(lines, fmt.Sprintf("  %-5s %s   %s", record.Type, record.Name, value))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // findDomain picks the VM's custom domain whose name (any case) or uid is ref.
@@ -133,6 +167,9 @@ func VerifyDomain(ctx context.Context, rt *app.Runtime, vmRef, domainRef string)
 // dnsHint lists the DNS records a custom domain needs.
 func dnsHint(target *api.VM, domain *api.VMCustomDomain) string {
 	lines := []string{"Add these DNS records, then run this again:"}
+	if len(domain.DNSRecords) > 0 {
+		return strings.Join(append(lines, recordLines(target, domain)), "\n")
+	}
 	if domain.VerificationTXT != "" {
 		lines = append(lines, fmt.Sprintf("  TXT   rumpty-challenge.%s   %s", domain.DomainName, domain.VerificationTXT))
 	}
