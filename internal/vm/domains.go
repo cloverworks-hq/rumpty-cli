@@ -87,7 +87,7 @@ func recordLines(target *api.VM, domain *api.VMCustomDomain) string {
 			value = appHost(target.AppURL)
 		}
 		if value == "" {
-			continue
+			value = "(shows once the VM has a public address; run rumpty vm domain ls again)"
 		}
 		lines = append(lines, fmt.Sprintf("  %-5s %s   %s", record.Type, record.Name, value))
 	}

@@ -89,3 +89,17 @@ func TestVerifyDomain_wildcardFailureListsAllRecords(t *testing.T) {
 		assert.Contains(t, errOut.String(), want)
 	}
 }
+
+func TestAddDomain_wildcardWithoutAddressKeepsRoutingRecord(t *testing.T) {
+	noAddress := domainVM
+	noAddress.AppURL = ""
+	mock := mocks.NewMockClientAPI(gomock.NewController(t))
+	mock.EXPECT().ListVMs(gomock.Any(), "acme").Return([]api.VM{noAddress}, nil).AnyTimes()
+	mock.EXPECT().AddVMCustomDomain(gomock.Any(), "acme", "vm-1", "*.example.com").Return(wildcardDomain, nil)
+
+	out := &bytes.Buffer{}
+	require.NoError(t, vm.AddDomain(context.Background(), addRuntime(mock, out), "web-1", "*.example.com", term.OutputTable))
+	assert.Contains(t, out.String(), "CNAME *.example.com   (shows once the VM has a public address")
+	assert.Contains(t, out.String(), wildcardLines[1])
+	assert.Contains(t, out.String(), wildcardLines[2])
+}
