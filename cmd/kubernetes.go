@@ -126,7 +126,7 @@ func newK8sCreateCmd(rt *app.Runtime) *cobra.Command {
 		Short: "Create a Kubernetes cluster",
 		Long:  "Create a Kubernetes cluster and wait until it is running. Every field except the name is optional; the cluster runs in the default zone with one worker unless you set more.",
 		Example: `  rumpty k8s create staging
-  rumpty k8s create prod --workers 3 --control-plane-plan scale --worker-plan launch`,
+  rumpty k8s create prod --workers 3 --control-plane-plan scale --worker-plan core`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := rt.Config.ValidateForSSH(); err != nil {
@@ -138,10 +138,10 @@ func newK8sCreateCmd(rt *app.Runtime) *cobra.Command {
 			return kubernetes.Create(cmd.Context(), rt, args[0], opts)
 		},
 	}
-	cmd.Flags().StringVar(&opts.Version, "version", "", "k3s version to install (default v1.36.2+k3s1)")
-	cmd.Flags().StringVar(&opts.Image, "image", "", "Node operating system image (default ubuntu-2404-lts)")
+	cmd.Flags().StringVar(&opts.Version, "version", "", "Kubernetes version, one your workspace offers (default: the newest it offers)")
+	cmd.Flags().StringVar(&opts.Image, "image", "", "Node image (default: your workspace's node image)")
 	cmd.Flags().StringVar(&opts.ControlPlanePlanSlug, "control-plane-plan", "", "Compute plan for the control-plane node (default scale)")
-	cmd.Flags().StringVar(&opts.WorkerPlanSlug, "worker-plan", "", "Compute plan for the worker nodes (default launch)")
+	cmd.Flags().StringVar(&opts.WorkerPlanSlug, "worker-plan", "", "Compute plan for the worker nodes (default: the smallest plan your workspace's clusters support)")
 	cmd.Flags().IntVar(&opts.Workers, "workers", 0, "Number of worker nodes (default 1, up to 3)")
 	return cmd
 }
